@@ -177,7 +177,7 @@ export default function PoseCounter({
     }
 
     if (landmarks) {
-      const { elbowAngleDeg, armsVisible, inPushUpPosture } = upperBodyReading(landmarks);
+      const { elbowAngleDeg, armsVisible, inPushUpPosture, noseY, scale } = upperBodyReading(landmarks);
 
       if (phase === "calibration") {
         setBodyVisible(armsVisible);
@@ -187,7 +187,9 @@ export default function PoseCounter({
           setDebugAngle(elbowAngle);
           const { reps: newReps, repJustCounted } = repCounterRef.current.update(
             elbowAngle,
-            performance.now()
+            performance.now(),
+            noseY,
+            scale
           );
           if (repJustCounted) setReps(newReps);
           setHint("");

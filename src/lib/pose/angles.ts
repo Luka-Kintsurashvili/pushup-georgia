@@ -34,6 +34,7 @@ export class RollingAverage {
 
 // MediaPipe BlazePose landmark indices.
 export const LANDMARK = {
+  NOSE: 0,
   LEFT_SHOULDER: 11,
   RIGHT_SHOULDER: 12,
   LEFT_ELBOW: 13,
@@ -69,6 +70,10 @@ export type UpperBodyReading = {
   armsVisible: boolean;
   /** False unless both the arm and torso posture read as an actual push-up stance. */
   inPushUpPosture: boolean;
+  /** Nose Y (normalized image coords), or null if not confidently tracked. */
+  noseY: number | null;
+  /** Shoulder width (normalized image coords) — scale reference and depth proxy. */
+  scale: number | null;
 };
 
 /**
@@ -102,7 +107,7 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
   }
 
   if (angles.length === 0) {
-    return { elbowAngleDeg: 180, armsVisible: false, inPushUpPosture: false };
+    return { elbowAngleDeg: 180, armsVisible: false, inPushUpPosture: false, noseY: null, scale: null };
   }
   const elbowAngleDeg = angles.reduce((a, b) => a + b, 0) / angles.length;
   const avgWristMargin = wristMargins.reduce((a, b) => a + b, 0) / wristMargins.length;
@@ -130,5 +135,16 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
     torsoHorizontal = ratio < TORSO_HORIZONTAL_RATIO;
   }
 
-  return { elbowAngleDeg, armsVisible: true, inPushUpPosture: wristsPlanted && torsoHorizontal };
+  const nose = landmarks[LANDMARK.NOSE];
+  const noseY = (nose?.visibility ?? 0) >= ARM_VISIBILITY_MIN ? nose.y : null;
+  const scale =
+    leftShoulder && rightShoulder ? Math.max(Math.abs(leftShoulder.x - rightShoulder.x), 0.02) : null;
+
+  return {
+    elbowAngleDeg,
+    armsVisible: true,
+    inPushUpPosture: wristsPlanted && torsoHorizontal,
+    noseY,
+    scale,
+  };
 }
