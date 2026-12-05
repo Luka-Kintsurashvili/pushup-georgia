@@ -49,20 +49,25 @@ export const LANDMARK = {
 export type Side = "left" | "right";
 
 const ARM_VISIBILITY_MIN = 0.3;
+const HIP_VISIBILITY_MIN = 0.3;
 // Wrist-below-shoulder margin, as a multiple of upper-arm (shoulder-elbow)
 // length. The camera sits on the floor facing the user, so during a
 // push-up the hands stay planted on the ground near the lens — well below
-// the shoulders — through the whole rep. Raising your arms overhead while
-// standing (or most other arm gestures that aren't a push-up) puts the
-// wrists level with or above the shoulders instead. This is a per-frame
-// posture check, not a cross-frame motion one, so a single noisy frame
-// can't disqualify an entire rep the way a motion-delta check can.
+// the shoulders — through the whole rep. Raising your arms overhead puts
+// the wrists level with or above the shoulders instead.
 const WRIST_BELOW_SHOULDER_RATIO = 0.2;
+// Shoulder-to-hip vertical gap, as a multiple of shoulder width. Facing a
+// floor-propped camera, a push-up keeps the torso roughly horizontal (close
+// to the lens, foreshortened into depth), so this gap stays small relative
+// to shoulder width. Standing upright — even swinging/pumping the arms down
+// in front, which alone still satisfies the wrist check above — makes this
+// gap much larger, since the torso runs mostly up-down in frame instead.
+const TORSO_HORIZONTAL_RATIO = 0.65;
 
 export type UpperBodyReading = {
   elbowAngleDeg: number;
   armsVisible: boolean;
-  /** False unless the wrists read as planted below the shoulders (push-up hand position). */
+  /** False unless both the arm and torso posture read as an actual push-up stance. */
   inPushUpPosture: boolean;
 };
 
@@ -101,7 +106,29 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
   }
   const elbowAngleDeg = angles.reduce((a, b) => a + b, 0) / angles.length;
   const avgWristMargin = wristMargins.reduce((a, b) => a + b, 0) / wristMargins.length;
-  const inPushUpPosture = avgWristMargin > WRIST_BELOW_SHOULDER_RATIO;
+  const wristsPlanted = avgWristMargin > WRIST_BELOW_SHOULDER_RATIO;
 
-  return { elbowAngleDeg, armsVisible: true, inPushUpPosture };
+  const leftShoulder = landmarks[LANDMARK.LEFT_SHOULDER];
+  const rightShoulder = landmarks[LANDMARK.RIGHT_SHOULDER];
+  const leftHip = landmarks[LANDMARK.LEFT_HIP];
+  const rightHip = landmarks[LANDMARK.RIGHT_HIP];
+
+  const shoulderYs = [leftShoulder, rightShoulder].filter(
+    (p): p is Point => (p?.visibility ?? 0) >= ARM_VISIBILITY_MIN
+  );
+  const hipYs = [leftHip, rightHip].filter((p): p is Point => (p?.visibility ?? 0) >= HIP_VISIBILITY_MIN);
+
+  // If hips aren't confidently tracked (common once the camera is close and
+  // legs trail out of frame), fall back to the wrist check alone rather
+  // than blocking an otherwise-good rep.
+  let torsoHorizontal = true;
+  if (shoulderYs.length > 0 && hipYs.length > 0 && leftShoulder && rightShoulder) {
+    const shoulderMidY = shoulderYs.reduce((s, p) => s + p.y, 0) / shoulderYs.length;
+    const hipMidY = hipYs.reduce((s, p) => s + p.y, 0) / hipYs.length;
+    const shoulderWidth = Math.max(Math.abs(leftShoulder.x - rightShoulder.x), 0.02);
+    const ratio = Math.abs(shoulderMidY - hipMidY) / shoulderWidth;
+    torsoHorizontal = ratio < TORSO_HORIZONTAL_RATIO;
+  }
+
+  return { elbowAngleDeg, armsVisible: true, inPushUpPosture: wristsPlanted && torsoHorizontal };
 }
