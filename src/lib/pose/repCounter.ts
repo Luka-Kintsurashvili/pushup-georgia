@@ -1,6 +1,6 @@
-const UP_THRESHOLD_DEG = 160;
-const DOWN_THRESHOLD_DEG = 90;
-const MIN_REP_INTERVAL_MS = 600;
+const UP_THRESHOLD_DEG = 150;
+const DOWN_THRESHOLD_DEG = 100;
+const MIN_REP_INTERVAL_MS = 350;
 
 export type RepState = "up" | "down";
 

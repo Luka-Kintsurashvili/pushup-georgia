@@ -57,7 +57,7 @@ export default function PoseCounter({
   const rafRef = useRef<number | null>(null);
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
-  const elbowSmoothRef = useRef(new RollingAverage(5));
+  const elbowSmoothRef = useRef(new RollingAverage(3));
   const startTimeRef = useRef<number>(0);
   const mountedRef = useRef(true);
   const autoStartedRef = useRef(false);
@@ -70,6 +70,7 @@ export default function PoseCounter({
   const [reps, setReps] = useState(0);
   const [hint, setHint] = useState("");
   const [elapsedS, setElapsedS] = useState(0);
+  const [debugAngle, setDebugAngle] = useState<number | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle"
   );
@@ -179,6 +180,7 @@ export default function PoseCounter({
       } else if (phase === "counting") {
         if (visible) {
           const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
+          setDebugAngle(elbowAngle);
           const { reps: newReps, repJustCounted } = repCounterRef.current.update(
             elbowAngle,
             performance.now()
@@ -186,6 +188,7 @@ export default function PoseCounter({
           if (repJustCounted) setReps(newReps);
           setHint("");
         } else {
+          setDebugAngle(null);
           setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
         }
       }
@@ -320,6 +323,12 @@ export default function PoseCounter({
             <div className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
               შენი კამერა · მხოლოდ შენს ტელეფონზე / Your camera · stays on your phone
             </div>
+
+            {phase === "counting" && debugAngle !== null && (
+              <div className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-mono text-white/80 backdrop-blur-sm">
+                {Math.round(debugAngle)}°
+              </div>
+            )}
 
             {phase === "initializing" && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/60">

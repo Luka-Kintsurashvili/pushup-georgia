@@ -48,7 +48,7 @@ export const LANDMARK = {
 
 export type Side = "left" | "right";
 
-const ARM_VISIBILITY_MIN = 0.4;
+const ARM_VISIBILITY_MIN = 0.3;
 
 /**
  * Elbow (shoulder-elbow-wrist) angle, the standard signal used by most
