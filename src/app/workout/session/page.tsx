@@ -15,24 +15,26 @@ export default async function WorkoutSessionPage({
   const botDifficulty = isBotDifficulty(bot) ? bot : null;
 
   return (
-    <main className="min-h-screen">
-      <header className="flex items-center justify-between px-4 pt-6">
+    <main className="flex h-dvh flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
         <a href="/workout" className="w-16 text-xs font-medium text-muted underline">
           უკან
         </a>
         <div className="text-center">
-          <h1 className="text-xl font-bold">{profile.username}</h1>
-          <p className="text-sm text-accent">{regionLabel(profile.region)}</p>
+          <h1 className="text-base font-bold leading-tight">{profile.username}</h1>
+          <p className="text-xs leading-tight text-accent">{regionLabel(profile.region)}</p>
         </div>
         <a href="/leaderboard" className="w-16 text-right text-xs font-medium text-muted underline">
           ლიდერბორდი
         </a>
       </header>
-      <PoseCounter
-        regionLabel={regionLabel(profile.region)}
-        autoStart={start === "1"}
-        botDifficulty={botDifficulty}
-      />
+      <div className="min-h-0 flex-1">
+        <PoseCounter
+          regionLabel={regionLabel(profile.region)}
+          autoStart={start === "1"}
+          botDifficulty={botDifficulty}
+        />
+      </div>
     </main>
   );
 }

@@ -15,7 +15,7 @@ function Fighter({ state }: { state: FighterState }) {
   return (
     <svg
       viewBox="0 0 160 100"
-      className="relative h-24 w-40 drop-shadow-[0_0_14px_rgba(255,255,255,0.65)] sm:h-28 sm:w-48"
+      className="relative h-[28vh] max-h-56 min-h-[96px] w-auto drop-shadow-[0_0_14px_rgba(255,255,255,0.65)]"
       aria-hidden
     >
       <g style={animation ? { animation } : undefined}>
@@ -77,24 +77,22 @@ export default function DuelStage({
   const label = opponentLabel ?? { ka: "მოწინააღმდეგე", en: "Opponent" };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-[#15151a] to-black px-4 py-7">
+    <div className="relative flex h-full w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-[#15151a] to-black p-3">
       <div
-        className="pointer-events-none absolute left-1/2 top-[38%] h-40 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl"
+        className="pointer-events-none absolute left-1/2 top-[42%] h-32 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl"
         aria-hidden
       />
-      <div className="relative flex flex-col items-center gap-2">
-        <Fighter state={active ? (opponentPushing ? "pushing" : "resting") : "idle"} />
-        <span className="text-center text-xs font-medium text-muted">
-          {label.ka}
-          <br />
-          {label.en}
+      <Fighter state={active ? (opponentPushing ? "pushing" : "resting") : "idle"} />
+      <span className="relative z-10 text-center text-xs font-medium text-muted">
+        {label.ka}
+        <br />
+        {label.en}
+      </span>
+      {opponentReps !== undefined && (
+        <span className="relative z-10 rounded-full bg-gold/15 px-3 py-0.5 text-sm font-bold text-gold">
+          {opponentReps}
         </span>
-        {opponentReps !== undefined && (
-          <span className="rounded-full bg-gold/15 px-3 py-0.5 text-sm font-bold text-gold">
-            {opponentReps}
-          </span>
-        )}
-      </div>
+      )}
     </div>
   );
 }

@@ -309,92 +309,90 @@ export default function PoseCounter({
   const cameraActive = CAMERA_ON_PHASES.includes(phase);
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
+    <div className="mx-auto flex h-full w-full max-w-md flex-col gap-2 overflow-hidden px-4 py-3">
       {cameraActive && (
-        <div className="flex flex-col gap-3">
-          <DuelStage
-            active={phase === "counting"}
-            pushTrigger={botDifficulty ? botReps : undefined}
-            opponentLabel={
-              botDifficulty
-                ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }
-                : undefined
-            }
-            opponentReps={botDifficulty ? botReps : undefined}
-          />
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="relative min-h-0 flex-1">
+            <DuelStage
+              active={phase === "counting"}
+              pushTrigger={botDifficulty ? botReps : undefined}
+              opponentLabel={
+                botDifficulty
+                  ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }
+                  : undefined
+              }
+              opponentReps={botDifficulty ? botReps : undefined}
+            />
 
-          {phase === "counting" && (
-            <div className="flex items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-3">
-              <div className="text-center">
-                <div className="text-4xl font-bold leading-none text-accent">{reps}</div>
-                <div className="text-xs text-muted">გამოდუხება / reps</div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div className="text-center">
-                <div className="text-4xl font-bold leading-none">{elapsedS}</div>
-                <div className="text-xs text-muted">წმ / seconds</div>
-              </div>
-              {botDifficulty && (
-                <>
-                  <div className="h-8 w-px bg-border" />
-                  <div className="text-center">
-                    <div className="text-4xl font-bold leading-none text-gold">{botReps}</div>
-                    <div className="text-xs text-muted">ბოტი / bot</div>
-                  </div>
-                </>
+            {/* Small camera PiP — just enough to confirm you're in frame for counting. */}
+            <div className="absolute bottom-3 right-3 h-28 w-20 overflow-hidden rounded-lg border border-white/15 bg-black shadow-xl">
+              <video
+                ref={videoRef}
+                className="absolute inset-0 h-full w-full object-cover"
+                style={{ transform: "scaleX(-1)" }}
+                playsInline
+                muted
+              />
+              <canvas
+                ref={canvasRef}
+                className="absolute inset-0 h-full w-full object-cover"
+                style={{ transform: "scaleX(-1)" }}
+              />
+              {phase === "counting" && debugAngle !== null && (
+                <div className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[8px] font-mono text-white/80">
+                  {Math.round(debugAngle)}°
+                </div>
               )}
             </div>
-          )}
-
-          {hint && phase === "counting" && (
-            <div className="mx-auto rounded-full bg-gold/90 px-3 py-1 text-sm font-medium text-black">
-              {hint}
-            </div>
-          )}
-
-          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-border bg-black">
-            <video
-              ref={videoRef}
-              className="absolute inset-0 h-full w-full object-contain"
-              style={{ transform: "scaleX(-1)" }}
-              playsInline
-              muted
-            />
-            <canvas
-              ref={canvasRef}
-              className="absolute inset-0 h-full w-full object-contain"
-              style={{ transform: "scaleX(-1)" }}
-            />
-
-            <div className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
-              შენი კამერა · მხოლოდ შენს ტელეფონზე / Your camera · stays on your phone
-            </div>
-
-            {phase === "counting" && debugAngle !== null && (
-              <div className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-mono text-white/80 backdrop-blur-sm">
-                {Math.round(debugAngle)}°
-              </div>
-            )}
 
             {phase === "initializing" && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/60">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
               </div>
             )}
 
             {phase === "countdown" && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                <span className="text-5xl font-bold text-white">
+              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40">
+                <span className="text-6xl font-bold text-white">
                   {countdown === 0 ? "GO!" : countdown}
                 </span>
               </div>
             )}
+
+            {hint && phase === "counting" && (
+              <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-gold/90 px-3 py-1 text-xs font-medium text-black">
+                {hint}
+              </div>
+            )}
           </div>
+
+          {phase === "counting" && (
+            <div className="flex shrink-0 items-center justify-center gap-4 rounded-xl border border-border bg-surface px-3 py-2">
+              <div className="text-center">
+                <div className="text-3xl font-bold leading-none text-accent">{reps}</div>
+                <div className="text-[10px] text-muted">გამოდუხება / reps</div>
+              </div>
+              <div className="h-7 w-px bg-border" />
+              <div className="text-center">
+                <div className="text-3xl font-bold leading-none">{elapsedS}</div>
+                <div className="text-[10px] text-muted">წმ / seconds</div>
+              </div>
+              {botDifficulty && (
+                <>
+                  <div className="h-7 w-px bg-border" />
+                  <div className="text-center">
+                    <div className="text-3xl font-bold leading-none text-gold">{botReps}</div>
+                    <div className="text-[10px] text-muted">ბოტი / bot</div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {phase === "idle" && (
-        <div className="flex flex-col items-center gap-5 rounded-2xl border border-border bg-surface-raised px-6 py-10 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-2xl border border-border bg-surface-raised px-6 py-8 text-center">
           <p className="text-sm text-muted">{regionLabel}</p>
           <button
             onClick={startFlow}
@@ -417,7 +415,7 @@ export default function PoseCounter({
       )}
 
       {phase === "error" && (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-accent/30 bg-accent/10 px-6 py-6 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-accent/30 bg-accent/10 px-6 py-6 text-center">
           <p className="text-sm text-accent">{errorMessage || "Something went wrong."}</p>
           <button
             onClick={startFlow}
@@ -459,7 +457,7 @@ export default function PoseCounter({
       )}
 
       {phase === "finished" && (
-        <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-surface-raised px-6 py-8 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface-raised px-6 py-5 text-center">
           <p className="text-5xl font-bold text-accent">+{reps}</p>
           <div>
             <p className="font-semibold">გამოდუხება {regionLabel}-სთვის!</p>
