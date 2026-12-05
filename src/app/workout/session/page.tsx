@@ -8,13 +8,11 @@ export const instant = false;
 export default async function WorkoutSessionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ start?: string; bot?: string; duration?: string }>;
+  searchParams: Promise<{ start?: string; bot?: string }>;
 }) {
   const { profile } = await requireProfile();
-  const { start, bot, duration } = await searchParams;
+  const { start, bot } = await searchParams;
   const botDifficulty = isBotDifficulty(bot) ? bot : null;
-  const parsedDuration = duration ? parseInt(duration, 10) : NaN;
-  const durationS = botDifficulty && Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : null;
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden">
@@ -35,7 +33,6 @@ export default async function WorkoutSessionPage({
           regionLabel={regionLabel(profile.region)}
           autoStart={start === "1"}
           botDifficulty={botDifficulty}
-          durationS={durationS}
         />
       </div>
     </main>

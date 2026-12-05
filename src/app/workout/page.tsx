@@ -2,8 +2,8 @@ import { requireProfile } from "@/lib/supabase/getProfile";
 import { regionLabel } from "@/lib/regions";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
-import { CameraIcon, ChartIcon } from "@/components/icons";
-import BotPicker from "@/components/BotPicker";
+import { CameraIcon, ChartIcon, BotIcon } from "@/components/icons";
+import { BOT_DIFFICULTIES } from "@/lib/bot";
 
 export const instant = false;
 
@@ -52,8 +52,29 @@ export default async function WorkoutHubPage() {
         </a>
       </section>
 
-      <section>
-        <BotPicker />
+      <section className="rounded-xl border border-border bg-surface-raised px-4 py-5">
+        <div className="mb-3 flex items-center gap-2">
+          <BotIcon className="h-6 w-6 text-gold" />
+          <div>
+            <p className="font-semibold">ბოტთან თამაში</p>
+            <p className="text-xs text-muted">Play against a bot</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {(Object.keys(BOT_DIFFICULTIES) as (keyof typeof BOT_DIFFICULTIES)[]).map((key) => {
+            const diff = BOT_DIFFICULTIES[key];
+            return (
+              <a
+                key={key}
+                href={`/workout/session?start=1&bot=${key}`}
+                className="flex flex-col items-center gap-0.5 rounded-lg border border-border bg-surface px-2 py-3 text-center transition hover:bg-black/20"
+              >
+                <span className="text-sm font-semibold">{diff.ka}</span>
+                <span className="text-[11px] text-muted">{diff.en}</span>
+              </a>
+            );
+          })}
+        </div>
       </section>
     </main>
   );

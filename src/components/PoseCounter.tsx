@@ -29,12 +29,6 @@ type Phase =
 
 const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "counting"];
 
-// A rep's posture check must pass on most of the last few frames, not just
-// one, before it's trusted — smooths out single noisy frames instead of
-// letting them flip whether a rep counts.
-const POSTURE_WINDOW = 8;
-const POSTURE_MIN_RATIO = 0.6;
-
 async function getFrontCameraStream(): Promise<MediaStream> {
   // Front-facing only: simple and reliably honored across browsers,
   // unlike "environment" which some mobile browsers silently ignore.
@@ -54,12 +48,10 @@ export default function PoseCounter({
   regionLabel,
   autoStart = false,
   botDifficulty = null,
-  durationS = null,
 }: {
   regionLabel: string;
   autoStart?: boolean;
   botDifficulty?: BotDifficulty | null;
-  durationS?: number | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,11 +61,9 @@ export default function PoseCounter({
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
   const elbowSmoothRef = useRef(new RollingAverage(3));
-  const postureHistoryRef = useRef<boolean[]>([]);
   const startTimeRef = useRef<number>(0);
   const mountedRef = useRef(true);
   const autoStartedRef = useRef(false);
-  const autoFinishedRef = useRef(false);
   const startFlowRef = useRef<() => void>(() => {});
 
   const [phase, setPhase] = useState<Phase>("idle");
@@ -192,13 +182,7 @@ export default function PoseCounter({
       if (phase === "calibration") {
         setBodyVisible(armsVisible);
       } else if (phase === "counting") {
-        const history = postureHistoryRef.current;
-        history.push(inPushUpPosture);
-        if (history.length > POSTURE_WINDOW) history.shift();
-        const posturePasses =
-          armsVisible && history.filter(Boolean).length / history.length >= POSTURE_MIN_RATIO;
-
-        if (posturePasses) {
+        if (armsVisible && inPushUpPosture) {
           const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
           setDebugAngle(elbowAngle);
           const { reps: newReps, repJustCounted } = repCounterRef.current.update(
@@ -242,8 +226,6 @@ export default function PoseCounter({
       const t = setTimeout(() => {
         repCounterRef.current.reset();
         elbowSmoothRef.current.reset();
-        postureHistoryRef.current = [];
-        autoFinishedRef.current = false;
         setReps(0);
         setBotReps(0);
         startTimeRef.current = performance.now();
@@ -263,16 +245,6 @@ export default function PoseCounter({
     }, 250);
     return () => clearInterval(t);
   }, [phase]);
-
-  // Timed bot fights end on their own once the chosen duration is up.
-  useEffect(() => {
-    if (phase !== "counting" || !durationS || autoFinishedRef.current) return;
-    if (elapsedS >= durationS) {
-      autoFinishedRef.current = true;
-      finish();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, elapsedS, durationS]);
 
   // Bot opponent: ticks off its own reps at a pace set by difficulty, with
   // some jitter so it doesn't feel mechanical.
@@ -402,12 +374,8 @@ export default function PoseCounter({
               </div>
               <div className="h-7 w-px bg-border" />
               <div className="text-center">
-                <div className={"text-3xl font-bold leading-none" + (durationS ? " text-gold" : "")}>
-                  {durationS ? Math.max(durationS - elapsedS, 0) : elapsedS}
-                </div>
-                <div className="text-[10px] text-muted">
-                  {durationS ? "წმ დარჩა / left" : "წმ / seconds"}
-                </div>
+                <div className="text-3xl font-bold leading-none">{elapsedS}</div>
+                <div className="text-[10px] text-muted">წმ / seconds</div>
               </div>
               {botDifficulty && (
                 <>
