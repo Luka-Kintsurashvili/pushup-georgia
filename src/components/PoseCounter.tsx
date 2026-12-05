@@ -11,12 +11,17 @@ import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter, UP_THRESHOLD_DEG, DOWN_THRESHOLD_DEG } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
 import { CameraIcon } from "@/components/icons";
-import DuelStage from "@/components/DuelStage";
+import DuelStage, { type FighterState } from "@/components/DuelStage";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+// Fixed battle length: short and the same for everyone, so doing real
+// push-ups is just faster and more comfortable than trying to game the
+// detector for the full stretch of a longer set.
+const BATTLE_DURATION_S = 30;
 
 type Phase =
   | "idle"
@@ -65,6 +70,8 @@ export default function PoseCounter({
   const mountedRef = useRef(true);
   const autoStartedRef = useRef(false);
   const startFlowRef = useRef<() => void>(() => {});
+  const postureOkRef = useRef(false);
+  const finishingRef = useRef(false);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -76,6 +83,10 @@ export default function PoseCounter({
   const [elapsedS, setElapsedS] = useState(0);
   const [debugAngle, setDebugAngle] = useState<number | null>(null);
   const [depth, setDepth] = useState(0);
+  const [playerState, setPlayerState] = useState<FighterState>("idle");
+  const [reportStatus, setReportStatus] = useState<"idle" | "sending" | "sent" | "error">(
+    "idle"
+  );
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle"
   );
@@ -183,11 +194,14 @@ export default function PoseCounter({
       if (phase === "calibration") {
         setBodyVisible(armsVisible);
       } else if (phase === "counting") {
+        postureOkRef.current = armsVisible && inPushUpPosture;
         if (armsVisible && inPushUpPosture) {
           const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
           setDebugAngle(elbowAngle);
           const depthRatio = (UP_THRESHOLD_DEG - elbowAngle) / (UP_THRESHOLD_DEG - DOWN_THRESHOLD_DEG);
-          setDepth(Math.min(1, Math.max(0, depthRatio)));
+          const clampedDepth = Math.min(1, Math.max(0, depthRatio));
+          setDepth(clampedDepth);
+          setPlayerState(clampedDepth > 0.5 ? "pushing" : "resting");
           const { reps: newReps, repJustCounted } = repCounterRef.current.update(
             elbowAngle,
             performance.now(),
@@ -199,10 +213,12 @@ export default function PoseCounter({
         } else if (!armsVisible) {
           setDebugAngle(null);
           setDepth(0);
+          setPlayerState("idle");
           setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
         } else {
           setDebugAngle(null);
           setDepth(0);
+          setPlayerState("idle");
           setHint("დადექით push-up პოზაში / get into push-up position to count");
         }
       }
@@ -236,6 +252,9 @@ export default function PoseCounter({
         setReps(0);
         setBotReps(0);
         setDepth(0);
+        setPlayerState("idle");
+        setReportStatus("idle");
+        finishingRef.current = false;
         startTimeRef.current = performance.now();
         setPhase("counting");
       }, 400);
@@ -253,6 +272,14 @@ export default function PoseCounter({
     }, 250);
     return () => clearInterval(t);
   }, [phase]);
+
+  // Fixed-length battles: once the clock runs out, end the set automatically.
+  useEffect(() => {
+    if (phase === "counting" && elapsedS >= BATTLE_DURATION_S) {
+      finish();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, elapsedS]);
 
   // Bot opponent: ticks off its own reps at a pace set by difficulty, with
   // some jitter so it doesn't feel mechanical.
@@ -280,6 +307,8 @@ export default function PoseCounter({
   }
 
   async function finish() {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
     stopCamera();
     setPhase("finished");
     setSaveStatus("saving");
@@ -314,6 +343,25 @@ export default function PoseCounter({
     }
   }
 
+  async function reportIssue() {
+    setReportStatus("sending");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("report_rep_issue", {
+        p_reps: reps,
+        p_elapsed_s: elapsedS,
+        p_elbow_angle_deg: debugAngle,
+        p_depth: depth,
+        p_in_push_up_posture: postureOkRef.current,
+        p_bot_difficulty: botDifficulty,
+      });
+      setReportStatus(error ? "error" : "sent");
+    } catch {
+      setReportStatus("error");
+    }
+    setTimeout(() => setReportStatus("idle"), 2000);
+  }
+
   const cameraActive = CAMERA_ON_PHASES.includes(phase);
 
   return (
@@ -330,6 +378,8 @@ export default function PoseCounter({
                   : undefined
               }
               opponentReps={botDifficulty ? botReps : undefined}
+              playerState={playerState}
+              playerReps={reps}
             />
 
             {phase === "counting" && (
@@ -381,6 +431,20 @@ export default function PoseCounter({
                 {hint}
               </div>
             )}
+
+            {phase === "counting" && (
+              <button
+                onClick={reportIssue}
+                disabled={reportStatus === "sending"}
+                className="absolute left-3 top-3 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white/80 transition active:scale-95"
+              >
+                {reportStatus === "sent"
+                  ? "✓ გაგზავნილია / Reported"
+                  : reportStatus === "error"
+                    ? "ვერ გაიგზავნა / Failed"
+                    : "⚑ რეპორტი / Report issue"}
+              </button>
+            )}
           </div>
 
           {phase === "counting" && (
@@ -391,8 +455,10 @@ export default function PoseCounter({
               </div>
               <div className="h-7 w-px bg-border" />
               <div className="text-center">
-                <div className="text-3xl font-bold leading-none">{elapsedS}</div>
-                <div className="text-[10px] text-muted">წმ / seconds</div>
+                <div className="text-3xl font-bold leading-none">
+                  {Math.max(0, BATTLE_DURATION_S - elapsedS)}
+                </div>
+                <div className="text-[10px] text-muted">წმ დარჩა / sec left</div>
               </div>
               {botDifficulty && (
                 <>
