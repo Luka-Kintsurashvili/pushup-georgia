@@ -8,7 +8,7 @@ import {
   type NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
-import { RepCounter } from "@/lib/pose/repCounter";
+import { RepCounter, UP_THRESHOLD_DEG, DOWN_THRESHOLD_DEG } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
 import { CameraIcon } from "@/components/icons";
 import DuelStage from "@/components/DuelStage";
@@ -75,6 +75,7 @@ export default function PoseCounter({
   const [hint, setHint] = useState("");
   const [elapsedS, setElapsedS] = useState(0);
   const [debugAngle, setDebugAngle] = useState<number | null>(null);
+  const [depth, setDepth] = useState(0);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle"
   );
@@ -185,6 +186,8 @@ export default function PoseCounter({
         if (armsVisible && inPushUpPosture) {
           const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
           setDebugAngle(elbowAngle);
+          const depthRatio = (UP_THRESHOLD_DEG - elbowAngle) / (UP_THRESHOLD_DEG - DOWN_THRESHOLD_DEG);
+          setDepth(Math.min(1, Math.max(0, depthRatio)));
           const { reps: newReps, repJustCounted } = repCounterRef.current.update(
             elbowAngle,
             performance.now(),
@@ -195,9 +198,11 @@ export default function PoseCounter({
           setHint("");
         } else if (!armsVisible) {
           setDebugAngle(null);
+          setDepth(0);
           setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
         } else {
           setDebugAngle(null);
+          setDepth(0);
           setHint("დადექით push-up პოზაში / get into push-up position to count");
         }
       }
@@ -230,6 +235,7 @@ export default function PoseCounter({
         elbowSmoothRef.current.reset();
         setReps(0);
         setBotReps(0);
+        setDepth(0);
         startTimeRef.current = performance.now();
         setPhase("counting");
       }, 400);
@@ -325,6 +331,15 @@ export default function PoseCounter({
               }
               opponentReps={botDifficulty ? botReps : undefined}
             />
+
+            {phase === "counting" && (
+              <div className="absolute right-3 top-3 h-32 w-6 overflow-hidden rounded-full border border-white/15 bg-black/40 shadow-lg">
+                <div
+                  className="absolute bottom-0 left-0 w-full rounded-full bg-gradient-to-t from-accent to-gold transition-[height] duration-150 ease-out"
+                  style={{ height: `${Math.round(depth * 100)}%` }}
+                />
+              </div>
+            )}
 
             {/* Small camera PiP — just enough to confirm you're in frame for counting. */}
             <div className="absolute bottom-3 right-3 h-28 w-20 overflow-hidden rounded-lg border border-white/15 bg-black shadow-xl">

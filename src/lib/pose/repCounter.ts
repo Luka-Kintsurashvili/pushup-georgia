@@ -1,5 +1,5 @@
-const UP_THRESHOLD_DEG = 150;
-const DOWN_THRESHOLD_DEG = 100;
+export const UP_THRESHOLD_DEG = 150;
+export const DOWN_THRESHOLD_DEG = 100;
 const MIN_REP_INTERVAL_MS = 350;
 
 // How many recent per-phase samples to average over. Averaging (instead of
