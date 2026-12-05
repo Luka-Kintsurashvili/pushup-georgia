@@ -1,16 +1,18 @@
 import { requireProfile } from "@/lib/supabase/getProfile";
 import { regionLabel } from "@/lib/regions";
 import PoseCounter from "@/components/PoseCounter";
+import { isBotDifficulty } from "@/lib/bot";
 
 export const instant = false;
 
 export default async function WorkoutSessionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ start?: string }>;
+  searchParams: Promise<{ start?: string; bot?: string }>;
 }) {
   const { profile } = await requireProfile();
-  const { start } = await searchParams;
+  const { start, bot } = await searchParams;
+  const botDifficulty = isBotDifficulty(bot) ? bot : null;
 
   return (
     <main className="min-h-screen">
@@ -26,7 +28,11 @@ export default async function WorkoutSessionPage({
           ლიდერბორდი
         </a>
       </header>
-      <PoseCounter regionLabel={regionLabel(profile.region)} autoStart={start === "1"} />
+      <PoseCounter
+        regionLabel={regionLabel(profile.region)}
+        autoStart={start === "1"}
+        botDifficulty={botDifficulty}
+      />
     </main>
   );
 }

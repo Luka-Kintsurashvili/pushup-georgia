@@ -12,6 +12,7 @@ import { RepCounter } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
 import { CameraIcon } from "@/components/icons";
 import DuelStage from "@/components/DuelStage";
+import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const MODEL_URL =
@@ -46,9 +47,11 @@ async function getFrontCameraStream(): Promise<MediaStream> {
 export default function PoseCounter({
   regionLabel,
   autoStart = false,
+  botDifficulty = null,
 }: {
   regionLabel: string;
   autoStart?: boolean;
+  botDifficulty?: BotDifficulty | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -68,6 +71,7 @@ export default function PoseCounter({
   const [bodyVisible, setBodyVisible] = useState(false);
   const [countdown, setCountdown] = useState(3);
   const [reps, setReps] = useState(0);
+  const [botReps, setBotReps] = useState(0);
   const [hint, setHint] = useState("");
   const [elapsedS, setElapsedS] = useState(0);
   const [debugAngle, setDebugAngle] = useState<number | null>(null);
@@ -223,6 +227,7 @@ export default function PoseCounter({
         repCounterRef.current.reset();
         elbowSmoothRef.current.reset();
         setReps(0);
+        setBotReps(0);
         startTimeRef.current = performance.now();
         setPhase("counting");
       }, 400);
@@ -240,6 +245,26 @@ export default function PoseCounter({
     }, 250);
     return () => clearInterval(t);
   }, [phase]);
+
+  // Bot opponent: ticks off its own reps at a pace set by difficulty, with
+  // some jitter so it doesn't feel mechanical.
+  useEffect(() => {
+    if (phase !== "counting" || !botDifficulty) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const avgIntervalMs = 60000 / BOT_DIFFICULTIES[botDifficulty].repsPerMinute;
+    function tick() {
+      if (cancelled) return;
+      setBotReps((r) => r + 1);
+      const jitter = 0.7 + Math.random() * 0.6;
+      timer = setTimeout(tick, avgIntervalMs * jitter);
+    }
+    timer = setTimeout(tick, avgIntervalMs * (0.7 + Math.random() * 0.6));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phase, botDifficulty]);
 
   function startCountdown() {
     setCountdown(3);
@@ -287,7 +312,16 @@ export default function PoseCounter({
     <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
       {cameraActive && (
         <div className="flex flex-col gap-3">
-          <DuelStage active={phase === "counting"} />
+          <DuelStage
+            active={phase === "counting"}
+            pushTrigger={botDifficulty ? botReps : undefined}
+            opponentLabel={
+              botDifficulty
+                ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }
+                : undefined
+            }
+            opponentReps={botDifficulty ? botReps : undefined}
+          />
 
           {phase === "counting" && (
             <div className="flex items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-3">
@@ -300,6 +334,15 @@ export default function PoseCounter({
                 <div className="text-4xl font-bold leading-none">{elapsedS}</div>
                 <div className="text-xs text-muted">წმ / seconds</div>
               </div>
+              {botDifficulty && (
+                <>
+                  <div className="h-8 w-px bg-border" />
+                  <div className="text-center">
+                    <div className="text-4xl font-bold leading-none text-gold">{botReps}</div>
+                    <div className="text-xs text-muted">ბოტი / bot</div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -424,6 +467,16 @@ export default function PoseCounter({
               push-ups for {regionLabel} · {elapsedS}s
             </p>
           </div>
+
+          {botDifficulty && (
+            <p className={reps > botReps ? "font-semibold text-emerald-400" : "font-semibold text-gold"}>
+              {reps > botReps
+                ? `მოიგე ბოტთან! ${reps} : ${botReps} / You beat the bot!`
+                : reps === botReps
+                  ? `ფრთხილად! ${reps} : ${botReps} / It's a tie!`
+                  : `ბოტმა მოიგო ${reps} : ${botReps} / The bot won this time`}
+            </p>
+          )}
 
           {saveStatus === "saving" && (
             <p className="text-xs text-muted">ინახება... / Saving...</p>

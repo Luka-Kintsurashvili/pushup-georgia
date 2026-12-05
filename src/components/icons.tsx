@@ -12,6 +12,20 @@ export function CameraIcon({ className }: { className?: string }) {
   );
 }
 
+export function BotIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <rect x="5" y="9" width="14" height="10" rx="3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M12 9V5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="12" cy="4" r="1.4" fill="currentColor" />
+      <circle cx="9" cy="14" r="1.3" fill="currentColor" />
+      <circle cx="15" cy="14" r="1.3" fill="currentColor" />
+      <path d="M9.5 17h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M2.5 13v3M21.5 13v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function ChartIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
