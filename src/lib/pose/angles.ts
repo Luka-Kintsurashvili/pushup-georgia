@@ -48,30 +48,35 @@ export const LANDMARK = {
 
 export type Side = "left" | "right";
 
-/** Picks the body side with higher average landmark visibility. */
-export function pickVisibleSide(landmarks: Point[]): Side {
-  const leftVis =
-    (landmarks[LANDMARK.LEFT_SHOULDER]?.visibility ?? 0) +
-    (landmarks[LANDMARK.LEFT_ELBOW]?.visibility ?? 0) +
-    (landmarks[LANDMARK.LEFT_WRIST]?.visibility ?? 0) +
-    (landmarks[LANDMARK.LEFT_HIP]?.visibility ?? 0) +
-    (landmarks[LANDMARK.LEFT_ANKLE]?.visibility ?? 0);
-  const rightVis =
-    (landmarks[LANDMARK.RIGHT_SHOULDER]?.visibility ?? 0) +
-    (landmarks[LANDMARK.RIGHT_ELBOW]?.visibility ?? 0) +
-    (landmarks[LANDMARK.RIGHT_WRIST]?.visibility ?? 0) +
-    (landmarks[LANDMARK.RIGHT_HIP]?.visibility ?? 0) +
-    (landmarks[LANDMARK.RIGHT_ANKLE]?.visibility ?? 0);
-  return rightVis >= leftVis ? "right" : "left";
-}
+const ARM_VISIBILITY_MIN = 0.4;
 
-export function sidePoints(landmarks: Point[], side: Side) {
-  const isLeft = side === "left";
-  return {
-    shoulder: landmarks[isLeft ? LANDMARK.LEFT_SHOULDER : LANDMARK.RIGHT_SHOULDER],
-    elbow: landmarks[isLeft ? LANDMARK.LEFT_ELBOW : LANDMARK.RIGHT_ELBOW],
-    wrist: landmarks[isLeft ? LANDMARK.LEFT_WRIST : LANDMARK.RIGHT_WRIST],
-    hip: landmarks[isLeft ? LANDMARK.LEFT_HIP : LANDMARK.RIGHT_HIP],
-    ankle: landmarks[isLeft ? LANDMARK.LEFT_ANKLE : LANDMARK.RIGHT_ANKLE],
-  };
+/**
+ * Elbow (shoulder-elbow-wrist) angle, the standard signal used by most
+ * pose-based push-up counters. Facing the camera head-on (not side-on)
+ * usually shows both arms, so this averages whichever arms are
+ * confidently visible instead of picking a single "visible side" —
+ * that side-on assumption only holds for a floor-propped rear camera.
+ */
+export function upperBodyReading(landmarks: Point[]): { elbowAngleDeg: number; visible: boolean } {
+  const sides: Side[] = ["left", "right"];
+  const angles: number[] = [];
+
+  for (const side of sides) {
+    const isLeft = side === "left";
+    const shoulder = landmarks[isLeft ? LANDMARK.LEFT_SHOULDER : LANDMARK.RIGHT_SHOULDER];
+    const elbow = landmarks[isLeft ? LANDMARK.LEFT_ELBOW : LANDMARK.RIGHT_ELBOW];
+    const wrist = landmarks[isLeft ? LANDMARK.LEFT_WRIST : LANDMARK.RIGHT_WRIST];
+    const vis = Math.min(
+      shoulder?.visibility ?? 0,
+      elbow?.visibility ?? 0,
+      wrist?.visibility ?? 0
+    );
+    if (vis >= ARM_VISIBILITY_MIN) {
+      angles.push(angleAt(shoulder, elbow, wrist));
+    }
+  }
+
+  if (angles.length === 0) return { elbowAngleDeg: 180, visible: false };
+  const elbowAngleDeg = angles.reduce((a, b) => a + b, 0) / angles.length;
+  return { elbowAngleDeg, visible: true };
 }

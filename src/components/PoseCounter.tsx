@@ -7,12 +7,7 @@ import {
   DrawingUtils,
   type NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
-import {
-  angleAt,
-  pickVisibleSide,
-  sidePoints,
-  RollingAverage,
-} from "@/lib/pose/angles";
+import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
 import { CameraIcon } from "@/components/icons";
@@ -21,8 +16,6 @@ import DuelStage from "@/components/DuelStage";
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-
-const REQUIRED_VISIBILITY = 0.5;
 
 type Phase =
   | "idle"
@@ -35,95 +28,18 @@ type Phase =
 
 const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "counting"];
 
-type CameraPick = {
-  stream: MediaStream;
-  deviceId: string | null;
-  devices: MediaDeviceInfo[];
-};
-
-function probeFacingMode(stream: MediaStream): string | undefined {
-  const track = stream.getVideoTracks()[0];
-  const settings = track?.getSettings();
-  if (settings?.facingMode) return settings.facingMode;
-  const caps = track?.getCapabilities?.();
-  const modes = caps?.facingMode;
-  return modes && modes.length > 0 ? modes[0] : undefined;
-}
-
-async function openDevice(deviceId: string): Promise<MediaStream> {
-  return navigator.mediaDevices.getUserMedia({
-    video: { deviceId: { exact: deviceId }, width: 1280, height: 720 },
-    audio: false,
-  });
-}
-
-async function pickRearCamera(): Promise<CameraPick> {
-  // `facingMode` constraints are unreliable on several mobile browsers —
-  // they can silently hand back the front camera without ever throwing.
-  // So enumerate the actual camera devices, open each candidate briefly,
-  // and check what it really reports before committing to it.
-  let seed: MediaStream | null = null;
+async function getFrontCameraStream(): Promise<MediaStream> {
+  // Front-facing only: simple and reliably honored across browsers,
+  // unlike "environment" which some mobile browsers silently ignore.
+  // No forced resolution, so the device picks its natural, wider frame
+  // instead of a cropped 16:9 that reads as "zoomed in".
   try {
-    seed = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-  } catch {
-    seed = null;
-  }
-  seed?.getTracks().forEach((t) => t.stop());
-
-  let devices: MediaDeviceInfo[] = [];
-  try {
-    devices = (await navigator.mediaDevices.enumerateDevices()).filter(
-      (d) => d.kind === "videoinput"
-    );
-  } catch {
-    devices = [];
-  }
-
-  const notFrontLabeled = devices.filter((d) => !/front|user|face/i.test(d.label));
-  const probeOrder = notFrontLabeled.length > 0 ? notFrontLabeled : devices;
-
-  for (const device of probeOrder) {
-    let stream: MediaStream;
-    try {
-      stream = await openDevice(device.deviceId);
-    } catch {
-      continue;
-    }
-    const facing = probeFacingMode(stream);
-    if (facing === "environment" || facing === undefined) {
-      return { stream, deviceId: device.deviceId, devices };
-    }
-    stream.getTracks().forEach((t) => t.stop());
-  }
-
-  const byLabel = devices.find((d) => /back|rear|environment/i.test(d.label));
-  const fallback = byLabel ?? (devices.length > 1 ? devices[devices.length - 1] : devices[0]);
-  if (fallback) {
-    try {
-      const stream = await openDevice(fallback.deviceId);
-      return { stream, deviceId: fallback.deviceId, devices };
-    } catch {
-      // fall through to the facingMode-based attempts below
-    }
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { exact: "environment" }, width: 1280, height: 720 },
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "user" }, width: { ideal: 1280 } },
       audio: false,
     });
-    return { stream, deviceId: null, devices };
   } catch {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: 1280, height: 720 },
-        audio: false,
-      });
-      return { stream, deviceId: null, devices };
-    } catch {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      return { stream, deviceId: null, devices };
-    }
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
   }
 }
 
@@ -142,13 +58,10 @@ export default function PoseCounter({
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
   const elbowSmoothRef = useRef(new RollingAverage(5));
-  const bodyLineSmoothRef = useRef(new RollingAverage(5));
   const startTimeRef = useRef<number>(0);
   const mountedRef = useRef(true);
   const autoStartedRef = useRef(false);
   const startFlowRef = useRef<() => void>(() => {});
-  const cameraDevicesRef = useRef<MediaDeviceInfo[]>([]);
-  const currentDeviceIdRef = useRef<string | null>(null);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -157,7 +70,6 @@ export default function PoseCounter({
   const [reps, setReps] = useState(0);
   const [hint, setHint] = useState("");
   const [elapsedS, setElapsedS] = useState(0);
-  const [canSwitchCamera, setCanSwitchCamera] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle"
   );
@@ -198,17 +110,14 @@ export default function PoseCounter({
         landmarkerRef.current = landmarker;
       }
 
-      const pick = await pickRearCamera();
+      const stream = await getFrontCameraStream();
       if (!mountedRef.current) {
-        pick.stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      streamRef.current = pick.stream;
-      cameraDevicesRef.current = pick.devices;
-      currentDeviceIdRef.current = pick.deviceId;
-      setCanSwitchCamera(pick.devices.length > 1);
+      streamRef.current = stream;
       if (videoRef.current) {
-        videoRef.current.srcObject = pick.stream;
+        videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
 
@@ -219,25 +128,6 @@ export default function PoseCounter({
         err instanceof Error ? err.message : "კამერასთან დაკავშირება ვერ მოხერხდა"
       );
       setPhase("error");
-    }
-  }
-
-  async function switchCamera() {
-    const devices = cameraDevicesRef.current;
-    if (devices.length < 2) return;
-    const currentIndex = devices.findIndex((d) => d.deviceId === currentDeviceIdRef.current);
-    const next = devices[(currentIndex + 1 + devices.length) % devices.length];
-    try {
-      const nextStream = await openDevice(next.deviceId);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = nextStream;
-      currentDeviceIdRef.current = next.deviceId;
-      if (videoRef.current) {
-        videoRef.current.srcObject = nextStream;
-        await videoRef.current.play();
-      }
-    } catch {
-      // keep the current camera if switching fails
     }
   }
 
@@ -282,33 +172,22 @@ export default function PoseCounter({
     }
 
     if (landmarks) {
-      const side = pickVisibleSide(landmarks);
-      const { shoulder, elbow, wrist, hip, ankle } = sidePoints(landmarks, side);
-      const keyVisibility = Math.min(
-        shoulder?.visibility ?? 0,
-        elbow?.visibility ?? 0,
-        wrist?.visibility ?? 0,
-        hip?.visibility ?? 0,
-        ankle?.visibility ?? 0
-      );
-      const visible = keyVisibility >= REQUIRED_VISIBILITY;
+      const { elbowAngleDeg, visible } = upperBodyReading(landmarks);
 
       if (phase === "calibration") {
         setBodyVisible(visible);
-      } else if (phase === "counting" && visible) {
-        const rawElbow = angleAt(shoulder, elbow, wrist);
-        const rawBodyLine = angleAt(shoulder, hip, ankle);
-        const elbowAngle = elbowSmoothRef.current.push(rawElbow);
-        const bodyLineAngle = bodyLineSmoothRef.current.push(rawBodyLine);
-
-        const { reps: newReps, repJustCounted, bodyLineOk } = repCounterRef.current.update(
-          elbowAngle,
-          bodyLineAngle,
-          performance.now()
-        );
-
-        if (repJustCounted) setReps(newReps);
-        setHint(!bodyLineOk ? "სხეული გაასწორეთ — keep your body straight" : "");
+      } else if (phase === "counting") {
+        if (visible) {
+          const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
+          const { reps: newReps, repJustCounted } = repCounterRef.current.update(
+            elbowAngle,
+            performance.now()
+          );
+          if (repJustCounted) setReps(newReps);
+          setHint("");
+        } else {
+          setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
+        }
       }
     } else if (phase === "calibration") {
       setBodyVisible(false);
@@ -337,7 +216,6 @@ export default function PoseCounter({
       const t = setTimeout(() => {
         repCounterRef.current.reset();
         elbowSmoothRef.current.reset();
-        bodyLineSmoothRef.current.reset();
         setReps(0);
         startTimeRef.current = performance.now();
         setPhase("counting");
@@ -425,47 +303,23 @@ export default function PoseCounter({
             </div>
           )}
 
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-black">
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-border bg-black">
             <video
               ref={videoRef}
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-contain"
+              style={{ transform: "scaleX(-1)" }}
               playsInline
               muted
             />
-            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-cover" />
+            <canvas
+              ref={canvasRef}
+              className="absolute inset-0 h-full w-full object-contain"
+              style={{ transform: "scaleX(-1)" }}
+            />
 
             <div className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
               შენი კამერა · მხოლოდ შენს ტელეფონზე / Your camera · stays on your phone
             </div>
-
-            {canSwitchCamera && (phase === "calibration" || phase === "counting") && (
-              <button
-                onClick={switchCamera}
-                aria-label="Switch camera"
-                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition active:scale-90"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4.5 w-4.5" aria-hidden>
-                  <path
-                    d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M9 12a3 3 0 1 1 6 0 3 3 0 0 1-6 0Z"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                  />
-                  <path
-                    d="M14 4.5l1.5 1.5-1.5 1.5"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            )}
 
             {phase === "initializing" && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/60">
@@ -522,19 +376,18 @@ export default function PoseCounter({
       {phase === "calibration" && (
         <div className="flex flex-col gap-3 text-center">
           <p className="text-sm">
-            დადგით ტელეფონი იატაკზე, გვერდულად, რომ მთლიანი სხეული ჩანდეს.
+            დააყენეთ ტელეფონი ისე, რომ მხრები და მკლავები ჩანდეს.
             <br />
             <span className="text-muted">
-              Place your phone on the floor, side-on, so your whole body is in frame.
+              Prop your phone up so your shoulders and arms are in frame.
             </span>
           </p>
           <p className={bodyVisible ? "font-semibold text-emerald-400" : "font-semibold text-gold"}>
-            {bodyVisible ? "მზადაა! / Looking good!" : "სხეული ბოლომდე არ ჩანს / Move into frame"}
+            {bodyVisible ? "მზადაა! / Looking good!" : "მკლავები ჯერ არ ჩანს / Still adjusting view"}
           </p>
           <button
             onClick={startCountdown}
-            disabled={!bodyVisible}
-            className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-accent-foreground transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-border disabled:text-muted"
+            className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-accent-foreground transition hover:bg-accent-hover"
           >
             დაწყება / Start
           </button>
