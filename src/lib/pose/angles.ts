@@ -49,19 +49,21 @@ export const LANDMARK = {
 export type Side = "left" | "right";
 
 const ARM_VISIBILITY_MIN = 0.3;
+// Wrist-below-shoulder margin, as a multiple of upper-arm (shoulder-elbow)
+// length. The camera sits on the floor facing the user, so during a
+// push-up the hands stay planted on the ground near the lens — well below
+// the shoulders — through the whole rep. Raising your arms overhead while
+// standing (or most other arm gestures that aren't a push-up) puts the
+// wrists level with or above the shoulders instead. This is a per-frame
+// posture check, not a cross-frame motion one, so a single noisy frame
+// can't disqualify an entire rep the way a motion-delta check can.
+const WRIST_BELOW_SHOULDER_RATIO = 0.2;
 
 export type UpperBodyReading = {
   elbowAngleDeg: number;
   armsVisible: boolean;
-  /** Shoulder midpoint Y (normalized image coords), or null if shoulders aren't visible. */
-  shoulderMidY: number | null;
-  /**
-   * Shoulder width (normalized image coords) — used as a per-frame scale
-   * reference. Also doubles as a depth proxy: moving toward/away from the
-   * camera changes apparent shoulder width even when shoulder Y barely
-   * moves (e.g. a push-up done facing a floor-propped camera).
-   */
-  scale: number | null;
+  /** False unless the wrists read as planted below the shoulders (push-up hand position). */
+  inPushUpPosture: boolean;
 };
 
 /**
@@ -70,14 +72,11 @@ export type UpperBodyReading = {
  * usually shows both arms, so this averages whichever arms are
  * confidently visible instead of picking a single "visible side" —
  * that side-on assumption only holds for a floor-propped rear camera.
- *
- * Also reports shoulder position/scale so the rep counter can confirm the
- * torso actually moved (a real push-up) rather than just the elbow angle
- * changing (which also happens standing still, bending an arm, or walking).
  */
 export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
   const sides: Side[] = ["left", "right"];
   const angles: number[] = [];
+  const wristMargins: number[] = [];
 
   for (const side of sides) {
     const isLeft = side === "left";
@@ -91,25 +90,18 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
     );
     if (vis >= ARM_VISIBILITY_MIN) {
       angles.push(angleAt(shoulder, elbow, wrist));
+
+      const upperArmLength = Math.max(Math.hypot(shoulder.x - elbow.x, shoulder.y - elbow.y), 0.01);
+      wristMargins.push((wrist.y - shoulder.y) / upperArmLength);
     }
   }
 
   if (angles.length === 0) {
-    return { elbowAngleDeg: 180, armsVisible: false, shoulderMidY: null, scale: null };
+    return { elbowAngleDeg: 180, armsVisible: false, inPushUpPosture: false };
   }
   const elbowAngleDeg = angles.reduce((a, b) => a + b, 0) / angles.length;
+  const avgWristMargin = wristMargins.reduce((a, b) => a + b, 0) / wristMargins.length;
+  const inPushUpPosture = avgWristMargin > WRIST_BELOW_SHOULDER_RATIO;
 
-  const leftShoulder = landmarks[LANDMARK.LEFT_SHOULDER];
-  const rightShoulder = landmarks[LANDMARK.RIGHT_SHOULDER];
-
-  let shoulderMidY: number | null = null;
-  let scale: number | null = null;
-  const shouldersVisible =
-    (leftShoulder?.visibility ?? 0) >= ARM_VISIBILITY_MIN && (rightShoulder?.visibility ?? 0) >= ARM_VISIBILITY_MIN;
-  if (shouldersVisible && leftShoulder && rightShoulder) {
-    shoulderMidY = (leftShoulder.y + rightShoulder.y) / 2;
-    scale = Math.max(Math.abs(leftShoulder.x - rightShoulder.x), 0.02);
-  }
-
-  return { elbowAngleDeg, armsVisible: true, shoulderMidY, scale };
+  return { elbowAngleDeg, armsVisible: true, inPushUpPosture };
 }

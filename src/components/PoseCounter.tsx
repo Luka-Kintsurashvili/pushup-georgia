@@ -173,25 +173,26 @@ export default function PoseCounter({
     }
 
     if (landmarks) {
-      const { elbowAngleDeg, armsVisible, shoulderMidY, scale } = upperBodyReading(landmarks);
+      const { elbowAngleDeg, armsVisible, inPushUpPosture } = upperBodyReading(landmarks);
 
       if (phase === "calibration") {
         setBodyVisible(armsVisible);
       } else if (phase === "counting") {
-        if (armsVisible) {
+        if (armsVisible && inPushUpPosture) {
           const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
           setDebugAngle(elbowAngle);
           const { reps: newReps, repJustCounted } = repCounterRef.current.update(
             elbowAngle,
-            shoulderMidY,
-            scale,
             performance.now()
           );
           if (repJustCounted) setReps(newReps);
           setHint("");
-        } else {
+        } else if (!armsVisible) {
           setDebugAngle(null);
           setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
+        } else {
+          setDebugAngle(null);
+          setHint("დადექით push-up პოზაში / get into push-up position to count");
         }
       }
     } else if (phase === "calibration") {
