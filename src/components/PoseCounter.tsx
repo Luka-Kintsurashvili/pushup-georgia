@@ -287,7 +287,7 @@ export default function PoseCounter({
     <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
       {cameraActive && (
         <div className="flex flex-col gap-3">
-          <DuelStage active={phase === "counting"} repTrigger={reps} />
+          <DuelStage active={phase === "counting"} />
 
           {phase === "counting" && (
             <div className="flex items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-3">
