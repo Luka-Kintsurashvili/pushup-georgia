@@ -252,6 +252,7 @@ export default function PoseCounter({
         setReps(0);
         setBotReps(0);
         setDepth(0);
+        setElapsedS(0);
         setPlayerState("idle");
         setReportStatus("idle");
         finishingRef.current = false;
