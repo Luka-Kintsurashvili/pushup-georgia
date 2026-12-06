@@ -35,13 +35,8 @@ export const REGIONS: { key: RegionKey; ka: string; en: string }[] = [
   { key: "abkhazia", ka: "აფხაზეთი", en: "Abkhazia" },
 ];
 
-/**
- * Regions a new player can pick at signup. Abkhazia is on the map and the
- * leaderboard, but the database's profiles_region_check doesn't accept it yet
- * (migration 20261206120000_abkhazia_region.sql), so it stays out of signup
- * until that's applied.
- */
-export const SIGNUP_REGIONS = REGIONS.filter((r) => r.key !== "abkhazia");
+/** Regions a new player can pick at signup (must match profiles_region_check in the database). */
+export const SIGNUP_REGIONS = REGIONS;
 
 /** Short name for tight spots (map labels, chips). */
 export function regionShort(key: string): { ka: string; en: string } {
