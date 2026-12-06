@@ -1,7 +1,7 @@
 import { REGIONS } from "@/lib/regions";
 import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
 import { BoltIcon, PhoneStandIcon, TrophyIcon } from "@/components/icons";
-import { BrandLockup } from "@/components/Brand";
+import { BrandLockup, MapCredit } from "@/components/Brand";
 
 function MapArt() {
   const shapes = Object.entries(GEORGIA_MAP_PATHS);
@@ -106,6 +106,7 @@ export default function Home() {
           </li>
         ))}
       </ol>
+      <MapCredit className="mt-8" />
     </main>
   );
 }

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import LeaderboardTabs from "@/components/LeaderboardTabs";
 import { BottomNav, TopBar } from "@/components/AppNav";
+import { MapCredit } from "@/components/Brand";
 import type { RegionKey } from "@/lib/regions";
 
 export const instant = false;
@@ -41,6 +42,7 @@ export default async function LeaderboardPage() {
           all={mergeRegionStats(all.data)}
           myRegion={myRegion}
         />
+        <MapCredit />
       </main>
       <BottomNav />
     </>
