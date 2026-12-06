@@ -15,15 +15,14 @@ export function Fighter({ state, tone = "white" }: { state: FighterState; tone?:
   return (
     <svg
       viewBox="0 0 160 100"
-      className="relative h-[22vh] max-h-44 min-h-[80px] w-auto drop-shadow-[0_0_14px_rgba(255,255,255,0.55)]"
+      className="relative h-auto w-[88%] max-w-[180px] drop-shadow-[0_0_14px_rgba(255,255,255,0.55)]"
       aria-hidden
     >
       <g style={animation ? { animation } : undefined}>
-        <circle cx="128" cy="30" r="14" fill={color} />
-        <rect x="36" y="34" width="88" height="18" rx="9" fill={color} />
-        <line x1="76" y1="50" x2="64" y2="88" stroke={color} strokeWidth="10" strokeLinecap="round" />
-        <line x1="40" y1="44" x2="20" y2="80" stroke={color} strokeWidth="10" strokeLinecap="round" />
-        <line x1="112" y1="44" x2="128" y2="80" stroke={color} strokeWidth="10" strokeLinecap="round" />
+        <circle cx="136" cy="30" r="13" fill={color} />
+        <line x1="124" y1="42" x2="44" y2="52" stroke={color} strokeWidth="16" strokeLinecap="round" />
+        <line x1="120" y1="46" x2="110" y2="86" stroke={color} strokeWidth="9" strokeLinecap="round" />
+        <line x1="46" y1="52" x2="14" y2="78" stroke={color} strokeWidth="9" strokeLinecap="round" />
       </g>
     </svg>
   );
