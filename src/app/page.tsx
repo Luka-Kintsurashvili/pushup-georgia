@@ -1,84 +1,113 @@
 import { REGIONS } from "@/lib/regions";
+import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
+import { BoltIcon, CrossMark, PhoneStandIcon, TrophyIcon } from "@/components/icons";
 
-function FlagCross() {
+function MapArt() {
+  const shapes = Object.entries(GEORGIA_MAP_PATHS);
   return (
-    <svg
-      viewBox="0 0 200 200"
-      className="pointer-events-none absolute inset-0 -z-10 h-full w-full text-accent opacity-[0.07]"
-      aria-hidden
-    >
-      <rect x="86" y="0" width="28" height="200" fill="currentColor" />
-      <rect x="0" y="86" width="200" height="28" fill="currentColor" />
-      {[
-        [40, 40],
-        [160, 40],
-        [40, 160],
-        [160, 160],
-      ].map(([cx, cy]) => (
-        <g key={`${cx}-${cy}`} transform={`translate(${cx} ${cy})`}>
-          <rect x="-11" y="-28" width="22" height="56" fill="currentColor" />
-          <rect x="-28" y="-11" width="56" height="22" fill="currentColor" />
-        </g>
+    <svg viewBox={GEORGIA_MAP_VIEWBOX} className="h-auto w-full" aria-hidden>
+      <defs>
+        <linearGradient id="home-map" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ff4a52" />
+          <stop offset="55%" stopColor="#c81d26" />
+          <stop offset="100%" stopColor="#5c1119" />
+        </linearGradient>
+        <filter id="home-glow" x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation="14" />
+        </filter>
+      </defs>
+      <g filter="url(#home-glow)" opacity={0.6}>
+        {shapes.map(([k, r]) => (
+          <path key={k} d={r.d} fill="#e5262f" />
+        ))}
+      </g>
+      {shapes.map(([k, r], i) => (
+        <path
+          key={k}
+          d={r.d}
+          fill="url(#home-map)"
+          fillOpacity={0.55 + ((i * 37) % 45) / 100}
+          stroke="#08080c"
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
       ))}
     </svg>
   );
 }
 
+const STEPS = [
+  { Icon: PhoneStandIcon, ka: "დადე ტელეფონი იატაკზე", en: "Prop your phone on the floor" },
+  { Icon: BoltIcon, ka: "30 წამი — რაც შეიძლება მეტი", en: "30 seconds, as many as you can" },
+  { Icon: TrophyIcon, ka: "აიყვანე შენი რეგიონი პირველზე", en: "Push your region to #1" },
+];
+
 export default function Home() {
   return (
-    <main className="relative flex flex-1 flex-col items-center overflow-hidden px-6 py-16">
-      <FlagCross />
-
-      <div className="flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-8 text-center">
-        <div className="flex flex-col gap-3">
-          <span className="mx-auto rounded-full border border-border bg-surface px-4 py-1 text-xs font-medium tracking-wide text-muted">
-            11 რეგიონი · ერთი ომი
-          </span>
-          <h1 className="text-5xl font-bold tracking-tight">
-            რეგიონი <span className="text-accent">vs</span> რეგიონი
-          </h1>
-          <p className="text-lg text-muted">Region vs Region push-ups</p>
+    <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-6">
+      <header className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <CrossMark className="h-5 w-auto rounded-[3px] shadow-[0_0_0_1px_rgba(255,255,255,0.15)]" />
+          <span className="text-sm font-extrabold">რეგიონი vs რეგიონი</span>
         </div>
-
-        <p className="max-w-sm text-balance">
-          აირჩიე შენი რეგიონი და შემატე გამოდუხება ლიდერბორდზე — პირდაპირ კამერით.
-          <br />
-          <span className="text-sm text-muted">
-            Pick your region, count push-ups with your camera, climb the leaderboard.
-          </span>
-        </p>
-
-        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <a
-            href="/signup"
-            className="rounded-xl bg-accent px-8 py-3 text-center font-semibold text-accent-foreground shadow-lg shadow-accent/20 transition hover:bg-accent-hover"
-          >
-            შემოგვიერთდი / Join
-          </a>
-          <a
-            href="/login"
-            className="rounded-xl border border-border bg-surface px-8 py-3 text-center font-semibold transition hover:bg-surface-raised"
-          >
-            შესვლა / Log in
-          </a>
-        </div>
-
-        <a href="/leaderboard" className="text-sm font-medium text-muted underline hover:text-foreground">
-          ლიდერბორდის ნახვა / View the leaderboard
+        <a href="/login" className="text-sm font-semibold text-muted transition hover:text-foreground">
+          შესვლა
         </a>
+      </header>
 
-        <div className="mt-4 grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
-          {REGIONS.map((r) => (
-            <div
-              key={r.key}
-              className="rounded-lg border border-border bg-surface/60 px-3 py-2 text-left text-xs"
-            >
-              <div className="font-medium">{r.ka}</div>
-              <div className="text-muted">{r.en}</div>
-            </div>
-          ))}
+      <section className="rise-in mt-8 flex flex-col items-center text-center">
+        <span className="chip text-muted">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_2px_rgba(229,38,47,0.7)]" />
+          {REGIONS.length} რეგიონი · ერთი ქვეყანა
+        </span>
+        <h1 className="mt-5 flex flex-col items-center text-[2.75rem] font-black leading-[1.02] tracking-tight">
+          <span>რეგიონი</span>
+          <span className="my-1 flex items-center gap-3 text-xl font-black italic text-accent">
+            <span className="h-px w-10 bg-gradient-to-r from-transparent to-accent" />
+            VS
+            <span className="h-px w-10 bg-gradient-to-l from-transparent to-accent" />
+          </span>
+          <span>რეგიონი</span>
+        </h1>
+        <p className="mt-3 max-w-xs text-balance text-[15px] text-muted">
+          გამოდუხება კამერით ითვლება. ყოველი შენი ქულა შენს რეგიონს მიდის.
+        </p>
+      </section>
+
+      <div className="relative -mx-2 mt-6">
+        <MapArt />
+      </div>
+
+      <div className="mt-6 flex flex-col gap-3">
+        <a href="/signup" className="btn btn-primary py-4 text-base">
+          დაიწყე · Join the fight
+        </a>
+        <div className="grid grid-cols-2 gap-3">
+          <a href="/login" className="btn btn-ghost">
+            შესვლა
+          </a>
+          <a href="/leaderboard" className="btn btn-ghost">
+            რეიტინგი
+          </a>
         </div>
       </div>
+
+      <ol className="mt-8 flex flex-col gap-2">
+        {STEPS.map(({ Icon, ka, en }, i) => (
+          <li key={ka} className="card flex items-center gap-3 px-4 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+              <Icon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold">
+                <span className="tabular mr-1.5 text-muted">{i + 1}.</span>
+                {ka}
+              </p>
+              <p className="text-xs text-muted">{en}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </main>
   );
 }

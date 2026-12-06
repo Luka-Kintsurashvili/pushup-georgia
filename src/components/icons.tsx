@@ -26,6 +26,98 @@ export function BotIcon({ className }: { className?: string }) {
   );
 }
 
+type IconProps = { className?: string };
+
+const stroke = {
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+};
+
+export function MapIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" {...stroke} />
+      <path d="M9 4v14M15 6v14" {...stroke} />
+    </svg>
+  );
+}
+
+export function TrophyIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" {...stroke} />
+      <path d="M7 6H4.5v1.5A3.5 3.5 0 0 0 8 11M17 6h2.5v1.5A3.5 3.5 0 0 1 16 11M12 14v3M8.5 20h7M9.5 17h5v3h-5z" {...stroke} />
+    </svg>
+  );
+}
+
+export function BoltIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" {...stroke} fill="currentColor" fillOpacity={0.15} />
+    </svg>
+  );
+}
+
+export function TimerIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <circle cx="12" cy="13.5" r="7" {...stroke} />
+      <path d="M12 13.5V10M9.5 3h5M18.5 6.5l1.5-1.5" {...stroke} />
+    </svg>
+  );
+}
+
+export function ArrowLeftIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path d="M15 5l-7 7 7 7" {...stroke} strokeWidth={2.2} />
+    </svg>
+  );
+}
+
+export function PhoneStandIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <rect x="8" y="3" width="8" height="14" rx="1.8" {...stroke} />
+      <path d="M4 21h16M10 17l-2 4M14 17l2 4" {...stroke} />
+    </svg>
+  );
+}
+
+export function FlagIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path d="M5 21V4M5 4h11l-2 4 2 4H5" {...stroke} />
+    </svg>
+  );
+}
+
+/** The five-cross mark from the Georgian flag, used as the app's logo. */
+export function CrossMark({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 30 20" className={className} aria-hidden>
+      <rect width="30" height="20" rx="3" fill="#fff" />
+      <rect x="13" width="4" height="20" fill="#e5262f" />
+      <rect y="8" width="30" height="4" fill="#e5262f" />
+      {[
+        [6.5, 4],
+        [23.5, 4],
+        [6.5, 16],
+        [23.5, 16],
+      ].map(([x, y]) => (
+        <path
+          key={`${x}-${y}`}
+          d={`M${x - 0.8} ${y - 2.6}h1.6v1.8h1.8v1.6h-1.8v1.8h-1.6v-1.8h-1.8v-1.6h1.8z`}
+          fill="#e5262f"
+        />
+      ))}
+    </svg>
+  );
+}
+
 export function ChartIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>

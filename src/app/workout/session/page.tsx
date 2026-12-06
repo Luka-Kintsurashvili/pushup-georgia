@@ -1,5 +1,6 @@
 import { requireProfile } from "@/lib/supabase/getProfile";
-import { regionLabel } from "@/lib/regions";
+import { REGIONS, regionLabel } from "@/lib/regions";
+import { ArrowLeftIcon, TrophyIcon } from "@/components/icons";
 import PoseCounter from "@/components/PoseCounter";
 import { isBotDifficulty } from "@/lib/bot";
 
@@ -13,19 +14,28 @@ export default async function WorkoutSessionPage({
   const { profile } = await requireProfile();
   const { start, bot } = await searchParams;
   const botDifficulty = isBotDifficulty(bot) ? bot : null;
+  const regionShortLabel = REGIONS.find((r) => r.key === profile.region)?.ka ?? profile.region;
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
-        <a href="/workout" className="w-16 text-xs font-medium text-muted underline">
-          უკან
+      <header className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between px-4 pb-1 pt-3">
+        <a
+          href="/workout"
+          aria-label="უკან / Back"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-white/5 text-muted transition hover:text-foreground"
+        >
+          <ArrowLeftIcon className="h-5 w-5" />
         </a>
-        <div className="text-center">
-          <h1 className="text-base font-bold leading-tight">{profile.username}</h1>
-          <p className="text-xs leading-tight text-accent">{regionLabel(profile.region)}</p>
+        <div className="min-w-0 text-center">
+          <h1 className="truncate text-base font-extrabold leading-tight">{profile.username}</h1>
+          <p className="truncate text-xs font-semibold leading-tight text-accent">{regionShortLabel}</p>
         </div>
-        <a href="/leaderboard" className="w-16 text-right text-xs font-medium text-muted underline">
-          ლიდერბორდი
+        <a
+          href="/leaderboard"
+          aria-label="რეიტინგი / Leaderboard"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-white/5 text-muted transition hover:text-gold"
+        >
+          <TrophyIcon className="h-5 w-5" />
         </a>
       </header>
       <div className="min-h-0 flex-1">

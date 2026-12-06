@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { REGIONS, type RegionKey } from "@/lib/regions";
+import { SIGNUP_REGIONS, type RegionKey } from "@/lib/regions";
 
 export async function signup(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -13,7 +13,7 @@ export async function signup(formData: FormData) {
   if (!email || !password || !username) {
     redirect("/signup?error=" + encodeURIComponent("ყველა ველი აუცილებელია"));
   }
-  if (!REGIONS.some((r) => r.key === region)) {
+  if (!SIGNUP_REGIONS.some((r) => r.key === region)) {
     redirect("/signup?error=" + encodeURIComponent("აირჩიეთ რეგიონი"));
   }
 

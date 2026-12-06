@@ -40,9 +40,23 @@ function FighterCard({
   tone?: "white" | "gold";
 }) {
   return (
-    <div className="relative flex h-full flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-[#15151a] to-black p-2">
+    <div
+      className={
+        "relative flex h-full flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border p-2 " +
+        (tone === "gold"
+          ? "border-gold/20 bg-gradient-to-b from-[#1d1a10] to-black"
+          : "border-accent/25 bg-gradient-to-b from-[#1f1013] to-black")
+      }
+    >
       <div
-        className="pointer-events-none absolute left-1/2 top-[42%] h-28 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl"
+        className={
+          "pointer-events-none absolute left-1/2 top-[42%] h-28 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl " +
+          (tone === "gold" ? "bg-gold/15" : "bg-accent/20")
+        }
+        aria-hidden
+      />
+      <div
+        className="pointer-events-none absolute inset-x-6 bottom-[22%] h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
         aria-hidden
       />
       <Fighter state={state} tone={tone} />
@@ -111,7 +125,7 @@ export default function DuelStage({
   const label = opponentLabel ?? { ka: "მოწინააღმდეგე", en: "Opponent" };
 
   return (
-    <div className="flex h-full w-full gap-2">
+    <div className="relative flex h-full w-full gap-2">
       <FighterCard state={playerState} label={{ ka: "შენ", en: "You" }} reps={playerReps} tone="white" />
       <FighterCard
         state={active ? (opponentPushing ? "pushing" : "resting") : "idle"}
@@ -119,6 +133,12 @@ export default function DuelStage({
         reps={opponentReps}
         tone="gold"
       />
+      <span
+        className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-background bg-gradient-to-b from-[#f0343d] to-accent text-sm font-black italic text-white shadow-[0_0_24px_rgba(229,38,47,0.6)]"
+        aria-hidden
+      >
+        VS
+      </span>
     </div>
   );
 }

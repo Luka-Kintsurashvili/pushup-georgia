@@ -10,7 +10,7 @@ import {
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
-import { CameraIcon } from "@/components/icons";
+import { CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import DuelStage, { type FighterState } from "@/components/DuelStage";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 
@@ -420,8 +420,11 @@ export default function PoseCounter({
             )}
 
             {phase === "countdown" && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40">
-                <span className="text-6xl font-bold text-white">
+              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/55 backdrop-blur-[2px]">
+                <span
+                  key={countdown}
+                  className="rise-in text-8xl font-black italic text-white drop-shadow-[0_0_30px_rgba(229,38,47,0.9)]"
+                >
                   {countdown === 0 ? "GO!" : countdown}
                 </span>
               </div>
@@ -449,149 +452,182 @@ export default function PoseCounter({
           </div>
 
           {phase === "counting" && (
-            <div className="flex shrink-0 items-center justify-center gap-4 rounded-xl border border-border bg-surface px-3 py-2">
-              <div className="text-center">
-                <div className="text-3xl font-bold leading-none text-accent">{reps}</div>
-                <div className="text-[10px] text-muted">გამოდუხება / reps</div>
-              </div>
-              <div className="h-7 w-px bg-border" />
-              <div className="text-center">
-                <div className="text-3xl font-bold leading-none">
-                  {Math.max(0, BATTLE_DURATION_S - elapsedS)}
+            <div className="card relative shrink-0 overflow-hidden px-3 pb-2.5 pt-2">
+              <div className="flex items-center justify-around gap-4">
+                <div className="text-center">
+                  <div className="tabular text-4xl font-black leading-none text-accent">{reps}</div>
+                  <div className="mt-1 text-[10px] font-semibold text-muted">გამოდუხება</div>
                 </div>
-                <div className="text-[10px] text-muted">წმ დარჩა / sec left</div>
-              </div>
-              {botDifficulty && (
-                <>
-                  <div className="h-7 w-px bg-border" />
-                  <div className="text-center">
-                    <div className="text-3xl font-bold leading-none text-gold">{botReps}</div>
-                    <div className="text-[10px] text-muted">ბოტი / bot</div>
+                <div className="text-center">
+                  <div
+                    className={
+                      "tabular text-4xl font-black leading-none " +
+                      (BATTLE_DURATION_S - elapsedS <= 5 ? "animate-pulse text-gold" : "")
+                    }
+                  >
+                    {Math.max(0, BATTLE_DURATION_S - elapsedS)}
                   </div>
-                </>
-              )}
+                  <div className="mt-1 text-[10px] font-semibold text-muted">წამი დარჩა</div>
+                </div>
+                {botDifficulty && (
+                  <div className="text-center">
+                    <div className="tabular text-4xl font-black leading-none text-gold">{botReps}</div>
+                    <div className="mt-1 text-[10px] font-semibold text-muted">ბოტი</div>
+                  </div>
+                )}
+              </div>
+              <div className="absolute inset-x-0 bottom-0 h-1 bg-white/5">
+                <div
+                  className="h-full bg-gradient-to-r from-accent to-gold transition-[width] duration-300 ease-linear"
+                  style={{ width: `${Math.min(100, (elapsedS / BATTLE_DURATION_S) * 100)}%` }}
+                />
+              </div>
             </div>
           )}
         </div>
       )}
 
       {phase === "idle" && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-2xl border border-border bg-surface-raised px-6 py-8 text-center">
-          <p className="text-sm text-muted">{regionLabel}</p>
+        <div className="card relative flex flex-1 flex-col items-center justify-center gap-6 overflow-hidden px-6 py-8 text-center">
+          <div
+            className="pointer-events-none absolute left-1/2 top-[38%] h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/15 blur-3xl"
+            aria-hidden
+          />
+          <span className="chip relative text-muted">
+            {botDifficulty ? `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}` : regionLabel}
+          </span>
           <button
             onClick={startFlow}
             aria-label="Start workout"
-            className="group flex h-24 w-24 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg shadow-accent/30 transition active:scale-95"
+            className="pulse-ring relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-b from-[#f0343d] to-accent text-accent-foreground shadow-[0_16px_40px_-10px_rgba(229,38,47,0.9)] transition active:scale-95"
           >
-            <CameraIcon className="h-10 w-10" />
+            <CameraIcon className="h-11 w-11" />
           </button>
-          <div>
-            <p className="font-semibold">დააჭირეთ კამერის ჩასართველად</p>
-            <p className="text-sm text-muted">Tap to turn on your camera and start a set</p>
+          <div className="relative">
+            <p className="text-lg font-extrabold">დააჭირე და დაიწყე</p>
+            <p className="text-sm text-muted">Tap to turn on the camera</p>
           </div>
+          <ul className="relative flex w-full flex-col gap-2 text-left">
+            {[
+              { Icon: PhoneStandIcon, ka: "ტელეფონი იატაკზე, შენკენ მიმართული", en: "Phone on the floor, facing you" },
+              { Icon: CameraIcon, ka: "მხრები და ხელები კადრში უნდა ჩანდეს", en: "Shoulders and hands in frame" },
+              { Icon: TimerIcon, ka: `${BATTLE_DURATION_S} წამი — რაც შეიძლება მეტი`, en: `${BATTLE_DURATION_S} seconds, max reps` },
+            ].map(({ Icon, ka, en }) => (
+              <li key={ka} className="flex items-center gap-3 rounded-xl border border-border bg-black/25 px-3 py-2.5">
+                <Icon className="h-5 w-5 shrink-0 text-accent" />
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold leading-tight">{ka}</p>
+                  <p className="text-[11px] text-muted">{en}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       {phase === "initializing" && (
         <p className="text-center text-sm text-muted">
-          იტვირთება კამერა და მოდელი... / Loading camera & model...
+          იტვირთება კამერა და მოდელი… / Loading camera &amp; model…
         </p>
       )}
 
       {phase === "error" && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-accent/30 bg-accent/10 px-6 py-6 text-center">
-          <p className="text-sm text-accent">{errorMessage || "Something went wrong."}</p>
-          <button
-            onClick={startFlow}
-            className="rounded-lg bg-accent px-4 py-2 font-semibold text-accent-foreground transition hover:bg-accent-hover"
-          >
+        <div className="card flex flex-1 flex-col items-center justify-center gap-4 border-accent/30 px-6 py-6 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent/15 text-accent">
+            <CameraIcon className="h-7 w-7" />
+          </span>
+          <p className="text-sm text-[#ff7b80]">{errorMessage || "Something went wrong."}</p>
+          <button onClick={startFlow} className="btn btn-primary">
             სცადე ისევ / Try again
           </button>
         </div>
       )}
 
       {phase === "calibration" && (
-        <div className="flex flex-col gap-3 text-center">
-          <p className="text-sm">
-            დააყენეთ ტელეფონი ისე, რომ მხრები და მკლავები ჩანდეს.
-            <br />
-            <span className="text-muted">
-              Prop your phone up so your shoulders and arms are in frame.
-            </span>
-          </p>
-          <p className={bodyVisible ? "font-semibold text-emerald-400" : "font-semibold text-gold"}>
-            {bodyVisible ? "მზადაა! / Looking good!" : "მკლავები ჯერ არ ჩანს / Still adjusting view"}
-          </p>
-          <button
-            onClick={startCountdown}
-            className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-accent-foreground transition hover:bg-accent-hover"
+        <div className="card flex flex-col gap-3 p-4 text-center">
+          <div
+            className={
+              "mx-auto flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold " +
+              (bodyVisible ? "bg-success/15 text-success" : "bg-gold/15 text-gold")
+            }
           >
+            <span
+              className={
+                "h-2 w-2 rounded-full " + (bodyVisible ? "bg-success" : "animate-pulse bg-gold")
+              }
+            />
+            {bodyVisible ? "მზადაა! / Looking good!" : "მკლავები ჯერ არ ჩანს / Adjusting view"}
+          </div>
+          <p className="text-sm">
+            დადე ტელეფონი ისე, რომ მხრები და ხელები ჩანდეს.
+            <br />
+            <span className="text-xs text-muted">Prop your phone so your shoulders and arms are in frame.</span>
+          </p>
+          <button onClick={startCountdown} className="btn btn-primary">
             დაწყება / Start
           </button>
         </div>
       )}
 
       {phase === "counting" && (
-        <button
-          onClick={finish}
-          className="rounded-lg border border-border bg-surface-raised px-4 py-2.5 font-semibold transition hover:bg-surface"
-        >
+        <button onClick={finish} className="btn btn-ghost py-2.5">
           დასრულება / Finish
         </button>
       )}
 
       {phase === "finished" && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface-raised px-6 py-5 text-center">
-          <p className="text-5xl font-bold text-accent">+{reps}</p>
-          <div>
-            <p className="font-semibold">გამოდუხება {regionLabel}-სთვის!</p>
-            <p className="text-sm text-muted">
-              push-ups for {regionLabel} · {elapsedS}s
-            </p>
-          </div>
+        <div className="card rise-in relative flex flex-1 flex-col items-center justify-center gap-4 overflow-hidden px-6 py-6 text-center">
+          <div
+            className="pointer-events-none absolute left-1/2 top-1/4 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/20 blur-3xl"
+            aria-hidden
+          />
+          <p className="eyebrow relative">{regionLabel}</p>
+          <p className="tabular relative bg-gradient-to-b from-white to-[#ff8a8f] bg-clip-text text-7xl font-black leading-none text-transparent">
+            +{reps}
+          </p>
+          <p className="relative text-sm text-muted">
+            გამოდუხება · push-ups · {elapsedS} წმ
+          </p>
 
           {botDifficulty && (
-            <p className={reps > botReps ? "font-semibold text-emerald-400" : "font-semibold text-gold"}>
+            <div
+              className={
+                "relative rounded-xl px-4 py-2 text-sm font-bold " +
+                (reps > botReps ? "bg-success/15 text-success" : "bg-gold/15 text-gold")
+              }
+            >
               {reps > botReps
-                ? `მოიგე ბოტთან! ${reps} : ${botReps} / You beat the bot!`
+                ? `მოიგე ბოტთან! ${reps} : ${botReps}`
                 : reps === botReps
-                  ? `ფრთხილად! ${reps} : ${botReps} / It's a tie!`
-                  : `ბოტმა მოიგო ${reps} : ${botReps} / The bot won this time`}
-            </p>
-          )}
-
-          {saveStatus === "saving" && (
-            <p className="text-xs text-muted">ინახება... / Saving...</p>
-          )}
-          {saveStatus === "saved" && (
-            <p className="text-xs font-medium text-emerald-400">
-              ✓ დაემატა ლიდერბორდზე / Added to the leaderboard
-            </p>
-          )}
-          {saveStatus === "error" && (
-            <div className="flex flex-col items-center gap-2">
-              <p className="text-xs text-accent">ვერ შეინახა / Couldn&apos;t save</p>
-              <button
-                onClick={retrySave}
-                className="rounded-md border border-border px-3 py-1 text-xs font-medium transition hover:bg-surface"
-              >
-                სცადე ისევ / Retry
-              </button>
+                  ? `ფრე! ${reps} : ${botReps}`
+                  : `ბოტმა მოიგო ${reps} : ${botReps}`}
+              <span className="block text-[11px] font-medium opacity-80">
+                {reps > botReps ? "You beat the bot" : reps === botReps ? "It's a tie" : "The bot won this time"}
+              </span>
             </div>
           )}
 
-          <div className="flex gap-3">
-            <button
-              onClick={startFlow}
-              className="rounded-lg bg-accent px-5 py-2.5 font-semibold text-accent-foreground transition hover:bg-accent-hover"
-            >
-              თავიდან / Again
+          <div className="relative h-5">
+            {saveStatus === "saving" && <p className="text-xs text-muted">ინახება… / Saving…</p>}
+            {saveStatus === "saved" && (
+              <p className="text-xs font-semibold text-success">✓ დაემატა რეიტინგში / Added to the leaderboard</p>
+            )}
+            {saveStatus === "error" && (
+              <p className="text-xs text-[#ff7b80]">
+                ვერ შეინახა / Couldn&apos;t save ·{" "}
+                <button onClick={retrySave} className="font-bold underline">
+                  სცადე ისევ
+                </button>
+              </p>
+            )}
+          </div>
+
+          <div className="relative grid w-full grid-cols-2 gap-3">
+            <button onClick={startFlow} className="btn btn-primary">
+              თავიდან
             </button>
-            <a
-              href="/leaderboard"
-              className="rounded-lg border border-border px-5 py-2.5 font-semibold transition hover:bg-surface"
-            >
-              ლიდერბორდი / Leaderboard
+            <a href="/leaderboard" className="btn btn-ghost">
+              რეიტინგი
             </a>
           </div>
         </div>

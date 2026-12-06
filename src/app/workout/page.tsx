@@ -1,11 +1,14 @@
 import { requireProfile } from "@/lib/supabase/getProfile";
-import { regionLabel } from "@/lib/regions";
+import { REGIONS, type RegionKey } from "@/lib/regions";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
-import { CameraIcon, ChartIcon, BotIcon } from "@/components/icons";
+import { BottomNav, TopBar } from "@/components/AppNav";
+import { BoltIcon, BotIcon, TimerIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 
 export const instant = false;
+
+const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 
 export default async function WorkoutHubPage() {
   const { supabase, profile } = await requireProfile();
@@ -16,66 +19,109 @@ export default async function WorkoutHubPage() {
     .returns<RegionStatRow[]>();
 
   const stats = mergeRegionStats(todayRows ?? null);
+  const myRegion = profile.region as RegionKey;
+  const myNames = REGIONS.find((r) => r.key === myRegion);
+  const myRank = stats.findIndex((s) => s.region === myRegion) + 1;
+  const myStat = stats.find((s) => s.region === myRegion);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 px-4 py-6">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">{profile.username}</h1>
-          <p className="text-sm text-accent">{regionLabel(profile.region)}</p>
-        </div>
-      </header>
+    <>
+      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-32">
+        <TopBar />
 
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-muted">
-          საქართველო დღეს / Georgia today
-        </h2>
-        <GeorgiaMap stats={stats} />
-      </section>
+        <section className="rise-in flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-[#7a1018] text-xl font-black uppercase shadow-lg shadow-accent/20">
+            {profile.username.slice(0, 1)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-extrabold leading-tight">{profile.username}</p>
+            <p className="truncate text-sm font-semibold text-accent">
+              {myNames?.ka} <span className="font-normal text-muted">· {myNames?.en}</span>
+            </p>
+          </div>
+          {myRank > 0 && (
+            <div className="text-right">
+              <p className="tabular text-2xl font-black leading-none">#{myRank}</p>
+              <p className="text-[10px] text-muted">დღეს / today</p>
+            </div>
+          )}
+        </section>
 
-      <section className="grid grid-cols-2 gap-3">
         <a
           href="/workout/session?start=1"
-          className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface-raised px-4 py-7 text-center transition hover:bg-surface"
+          className="group relative overflow-hidden rounded-[1.4rem] bg-gradient-to-br from-[#f0343d] via-accent to-[#8d121b] p-5 shadow-[0_20px_40px_-20px_rgba(229,38,47,0.9)] transition active:scale-[0.98]"
         >
-          <CameraIcon className="h-7 w-7 text-accent" />
-          <span className="font-semibold">შეჯიბრი</span>
-          <span className="text-xs text-muted">Compete</span>
-        </a>
-        <a
-          href="/leaderboard"
-          className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface-raised px-4 py-7 text-center transition hover:bg-surface"
-        >
-          <ChartIcon className="h-7 w-7 text-gold" />
-          <span className="font-semibold">ლიდერბორდი</span>
-          <span className="text-xs text-muted">Leaderboard & graphs</span>
-        </a>
-      </section>
-
-      <section className="rounded-xl border border-border bg-surface-raised px-4 py-5">
-        <div className="mb-3 flex items-center gap-2">
-          <BotIcon className="h-6 w-6 text-gold" />
-          <div>
-            <p className="font-semibold">ბოტთან თამაში</p>
-            <p className="text-xs text-muted">Play against a bot</p>
+          <svg
+            viewBox="0 0 100 100"
+            className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 text-white/10"
+            aria-hidden
+          >
+            <rect x="40" width="20" height="100" fill="currentColor" />
+            <rect y="40" width="100" height="20" fill="currentColor" />
+          </svg>
+          <div className="relative flex items-center justify-between gap-4">
+            <div>
+              <p className="eyebrow !text-white/70">30 წამიანი ბრძოლა</p>
+              <p className="mt-1 text-2xl font-black leading-tight text-white">შეჯიბრი დაიწყე</p>
+              <p className="mt-1 text-sm text-white/80">
+                {myStat && myStat.totalReps > 0
+                  ? `${myNames?.ka} დღეს: ${myStat.totalReps} გამოდუხება`
+                  : "მოუტანე შენს რეგიონს დღის პირველი ქულები"}
+              </p>
+            </div>
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-accent shadow-xl transition group-hover:scale-105">
+              <BoltIcon className="h-7 w-7" />
+            </span>
           </div>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {(Object.keys(BOT_DIFFICULTIES) as (keyof typeof BOT_DIFFICULTIES)[]).map((key) => {
-            const diff = BOT_DIFFICULTIES[key];
-            return (
-              <a
-                key={key}
-                href={`/workout/session?start=1&bot=${key}`}
-                className="flex flex-col items-center gap-0.5 rounded-lg border border-border bg-surface px-2 py-3 text-center transition hover:bg-black/20"
-              >
-                <span className="text-sm font-semibold">{diff.ka}</span>
-                <span className="text-[11px] text-muted">{diff.en}</span>
-              </a>
-            );
-          })}
-        </div>
-      </section>
-    </main>
+          <div className="relative mt-4 flex gap-2 text-[11px] font-semibold text-white/85">
+            <span className="flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1">
+              <TimerIcon className="h-3.5 w-3.5" /> 30 წმ
+            </span>
+            <span className="rounded-full bg-black/20 px-2.5 py-1">კამერით ითვლის</span>
+          </div>
+        </a>
+
+        <section className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between px-1">
+            <h2 className="text-base font-extrabold">საქართველო დღეს</h2>
+            <span className="eyebrow">Georgia today</span>
+          </div>
+          <GeorgiaMap stats={stats} myRegion={myRegion} />
+        </section>
+
+        <section className="card p-4">
+          <div className="mb-3 flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold/10">
+              <BotIcon className="h-5 w-5 text-gold" />
+            </span>
+            <div>
+              <p className="font-extrabold leading-tight">ბოტთან ვარჯიში</p>
+              <p className="text-xs text-muted">Practice against a bot</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(BOT_DIFFICULTIES) as (keyof typeof BOT_DIFFICULTIES)[]).map((key, i) => {
+              const diff = BOT_DIFFICULTIES[key];
+              return (
+                <a
+                  key={key}
+                  href={`/workout/session?start=1&bot=${key}`}
+                  className="flex flex-col items-center gap-1 rounded-xl border border-border bg-black/25 px-2 py-3 text-center transition hover:border-border-strong hover:bg-white/5 active:scale-95"
+                >
+                  <span className={"flex gap-0.5 " + BOT_TONES[i]} aria-hidden>
+                    {[0, 1, 2].map((n) => (
+                      <span key={n} className={"h-1.5 w-3 rounded-full " + (n <= i ? "bg-current" : "bg-white/10")} />
+                    ))}
+                  </span>
+                  <span className={"text-sm font-bold " + BOT_TONES[i]}>{diff.ka}</span>
+                  <span className="text-[10px] text-muted">~{Math.round(diff.repsPerMinute / 2)} / 30 წმ</span>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+      <BottomNav />
+    </>
   );
 }
