@@ -61,13 +61,9 @@ export default async function WorkoutHubPage() {
           </svg>
           <div className="relative flex items-center justify-between gap-4">
             <div>
-              <p className="eyebrow !text-white/70">30 წამიანი ბრძოლა</p>
-              <p className="mt-1 text-2xl font-black leading-tight text-white">შეჯიბრი დაიწყე</p>
-              <p className="mt-1 text-sm text-white/80">
-                {myStat && myStat.totalReps > 0
-                  ? `${myNames?.ka} დღეს: ${myStat.totalReps} გამოდუხება`
-                  : "მოუტანე შენს რეგიონს დღის პირველი ქულები"}
-              </p>
+              <p className="eyebrow !text-white/70">ცოცხალი 1 vs 1</p>
+              <p className="mt-1 text-2xl font-black leading-tight text-white">მოძებნე მოწინააღმდეგე</p>
+              <p className="mt-1 text-sm text-white/80">სხვა რეგიონის მოთამაშე, ერთდროულად, 30 წამი</p>
             </div>
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-accent shadow-xl transition group-hover:scale-105">
               <BoltIcon className="h-7 w-7" />
@@ -77,7 +73,12 @@ export default async function WorkoutHubPage() {
             <span className="flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1">
               <TimerIcon className="h-3.5 w-3.5" /> 30 წმ
             </span>
-            <span className="rounded-full bg-black/20 px-2.5 py-1">კამერით ითვლის</span>
+            <span className="rounded-full bg-black/20 px-2.5 py-1">რეგიონი vs რეგიონი</span>
+            {myStat && myStat.totalReps > 0 && (
+              <span className="rounded-full bg-black/20 px-2.5 py-1">
+                {myNames?.ka} დღეს: {myStat.totalReps}
+              </span>
+            )}
           </div>
         </a>
 

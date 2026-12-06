@@ -10,10 +10,15 @@ import {
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
-import { CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
+import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import OpponentStage from "@/components/DuelStage";
 import DepthMeter from "@/components/DepthMeter";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
+import { useMatch } from "@/components/useMatch";
+import { meOf, opponentOf } from "@/lib/match";
+import { REGIONS } from "@/lib/regions";
+
+const regionKa = (key: string | null | undefined) => REGIONS.find((r) => r.key === key)?.ka ?? key ?? "";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
 const MODEL_URL =
@@ -74,6 +79,11 @@ export default function PoseCounter({
   const postureOkRef = useRef(false);
   const finishingRef = useRef(false);
 
+  // No bot picked = a real match against a player from another region.
+  const matchMode = !botDifficulty;
+  const mm = useMatch();
+  const opp = mm.match ? opponentOf(mm.match) : null;
+
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [bodyVisible, setBodyVisible] = useState(false);
@@ -92,6 +102,15 @@ export default function PoseCounter({
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle"
   );
+  const [searchSecs, setSearchSecs] = useState(0);
+
+  // How long we've been in the queue, for the searching screen.
+  useEffect(() => {
+    if (mm.queue !== "searching" || !mm.searchStartedAt) return;
+    const started = mm.searchStartedAt;
+    const t = setInterval(() => setSearchSecs(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(t);
+  }, [mm.queue, mm.searchStartedAt]);
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -141,6 +160,8 @@ export default function PoseCounter({
       }
 
       setPhase("calibration");
+      // Start looking for an opponent right away; you finish setting up the phone while you wait.
+      if (matchMode) mm.search();
     } catch (err) {
       if (!mountedRef.current) return;
       setErrorMessage(
@@ -248,28 +269,62 @@ export default function PoseCounter({
     }
   }, [phase]);
 
-  // Countdown 3-2-1 -> counting.
+  /** Reset everything and start the 30s clock. `startedAtMs` (local clock) aligns both phones in a match. */
+  function beginCounting(startedAtMs?: number) {
+    repCounterRef.current.reset();
+    elbowSmoothRef.current.reset();
+    setReps(0);
+    setBotReps(0);
+    setDepth(0);
+    setElapsedS(0);
+    setRepPhase("up");
+    setReportStatus("idle");
+    finishingRef.current = false;
+    startTimeRef.current = performance.now() - (startedAtMs ? Math.max(0, Date.now() - startedAtMs) : 0);
+    setPhase("counting");
+  }
+  const beginCountingRef = useRef(beginCounting);
   useEffect(() => {
-    if (phase !== "countdown") return;
+    beginCountingRef.current = beginCounting;
+  });
+
+  // Match: count down to the shared start time the server picked.
+  const startsAt = mm.match?.status === "matched" ? mm.match.starts_at : null;
+  useEffect(() => {
+    if (!matchMode || !startsAt) return;
+    if (phase !== "calibration" && phase !== "countdown") return;
+    const startLocal = new Date(startsAt).getTime() - mm.offsetMs;
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const left = startLocal - Date.now();
+      if (left <= 0) {
+        beginCountingRef.current(startLocal);
+        return;
+      }
+      setPhase("countdown");
+      setCountdown(Math.ceil(left / 1000));
+      t = setTimeout(tick, Math.min(200, left));
+    };
+    t = setTimeout(tick, 0);
+    return () => clearTimeout(t);
+  }, [matchMode, startsAt, mm.offsetMs, phase]);
+
+  // Match: tell the server about each rep as it happens.
+  const reportReps = mm.reportReps;
+  useEffect(() => {
+    if (matchMode && phase === "counting" && reps > 0) reportReps(reps);
+  }, [matchMode, phase, reps, reportReps]);
+
+  // Countdown 3-2-1 -> counting (bot practice).
+  useEffect(() => {
+    if (matchMode || phase !== "countdown") return;
     if (countdown === 0) {
-      const t = setTimeout(() => {
-        repCounterRef.current.reset();
-        elbowSmoothRef.current.reset();
-        setReps(0);
-        setBotReps(0);
-        setDepth(0);
-        setElapsedS(0);
-        setRepPhase("up");
-        setReportStatus("idle");
-        finishingRef.current = false;
-        startTimeRef.current = performance.now();
-        setPhase("counting");
-      }, 400);
+      const t = setTimeout(() => beginCountingRef.current(), 400);
       return () => clearTimeout(t);
     }
     const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(t);
-  }, [phase, countdown]);
+  }, [matchMode, phase, countdown]);
 
   // Elapsed timer while counting.
   useEffect(() => {
@@ -322,6 +377,12 @@ export default function PoseCounter({
 
     const finishedReps = reps;
     const finishedDuration = Math.max(elapsedS, 5);
+    if (matchMode) {
+      // finish_match records the score and saves it to the region leaderboard.
+      const m = await mm.finish(finishedReps);
+      setSaveStatus(m ? "saved" : "error");
+      return;
+    }
     try {
       const supabase = createClient();
       const { error } = await supabase.rpc("submit_session", {
@@ -337,6 +398,11 @@ export default function PoseCounter({
 
   async function retrySave() {
     setSaveStatus("saving");
+    if (matchMode) {
+      const m = await mm.finish(reps);
+      setSaveStatus(m ? "saved" : "error");
+      return;
+    }
     try {
       const supabase = createClient();
       const { error } = await supabase.rpc("submit_session", {
@@ -369,7 +435,31 @@ export default function PoseCounter({
     setTimeout(() => setReportStatus("idle"), 2000);
   }
 
+  async function cancelSearch() {
+    stopCamera();
+    setPhase("idle");
+    await mm.cancel();
+  }
+
   const cameraActive = CAMERA_ON_PHASES.includes(phase);
+  const searching = matchMode && mm.queue === "searching";
+  const rivalReps = botDifficulty ? botReps : opp ? opp.reps : null;
+  const oppLabel = opp?.name
+    ? { ka: opp.name, en: `${regionKa(opp.region)} · მოწინააღმდეგე` }
+    : { ka: "მოწინააღმდეგე", en: "Opponent" };
+
+  // Match result, once the server has closed the match.
+  const final = matchMode && mm.match ? mm.match : null;
+  const myUser = final ? meOf(final).user : null;
+  const outcome: "won" | "lost" | "tie" | "pending" | null = !final
+    ? null
+    : final.status !== "finished"
+      ? "pending"
+      : final.winner === null
+        ? "tie"
+        : final.winner === myUser
+          ? "won"
+          : "lost";
 
   return (
     <div className="mx-auto flex h-full w-full max-w-md flex-col gap-2 overflow-hidden px-4 py-3">
@@ -378,15 +468,33 @@ export default function PoseCounter({
           <div className="relative min-h-0 flex-1">
             <OpponentStage
               phase={phase === "counting" ? "fighting" : "waiting"}
-              repTrigger={botDifficulty ? botReps : undefined}
+              repTrigger={rivalReps ?? 0}
               repIntervalMs={botDifficulty ? 60000 / BOT_DIFFICULTIES[botDifficulty].repsPerMinute : undefined}
               label={
                 botDifficulty
                   ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }
-                  : { ka: "მოწინააღმდეგე", en: "Opponent" }
+                  : oppLabel
               }
-              reps={botDifficulty ? botReps : undefined}
+              reps={rivalReps ?? undefined}
             />
+
+            {searching && phase === "calibration" && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-2xl bg-black/75 px-6 text-center backdrop-blur-sm">
+                <div className="pulse-ring relative flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
+                  <span className="h-3 w-3 animate-ping rounded-full bg-accent" />
+                </div>
+                <div>
+                  <p className="text-base font-extrabold">ვეძებთ მოწინააღმდეგეს…</p>
+                  <p className="text-xs text-muted">Finding a player from another region</p>
+                </div>
+                <p className="tabular font-mono text-2xl font-bold text-white/80">
+                  {Math.floor(searchSecs / 60)}:{String(searchSecs % 60).padStart(2, "0")}
+                </p>
+                {mm.error && (
+                  <p className="text-[11px] text-[#ff7b80]">კავშირის პრობლემა, ვცდილობთ ისევ… · Connection issue, retrying</p>
+                )}
+              </div>
+            )}
 
             {phase === "initializing" && (
               <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/60">
@@ -395,7 +503,14 @@ export default function PoseCounter({
             )}
 
             {phase === "countdown" && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/55 backdrop-blur-[2px]">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-black/55 backdrop-blur-[2px]">
+                {matchMode && opp?.name && (
+                  <div className="rise-in text-center">
+                    <p className="eyebrow text-success">მოწინააღმდეგე ნაპოვნია · Match found</p>
+                    <p className="mt-1 text-xl font-extrabold text-gold">{opp.name}</p>
+                    <p className="text-xs text-muted">{regionKa(opp.region)}</p>
+                  </div>
+                )}
                 <span
                   key={countdown}
                   className="rise-in text-8xl font-black italic text-white drop-shadow-[0_0_30px_rgba(229,38,47,0.9)]"
@@ -438,10 +553,10 @@ export default function PoseCounter({
                   </div>
                   <div className="mt-1 text-[10px] font-semibold text-muted">წამი დარჩა</div>
                 </div>
-                {botDifficulty && (
+                {rivalReps !== null && (
                   <div className="text-center">
-                    <div className="tabular text-4xl font-black leading-none text-gold">{botReps}</div>
-                    <div className="mt-1 text-[10px] font-semibold text-muted">ბოტი</div>
+                    <div className="tabular text-4xl font-black leading-none text-gold">{rivalReps}</div>
+                    <div className="mt-1 text-[10px] font-semibold text-muted">{botDifficulty ? "ბოტი" : "მოწინააღმდეგე"}</div>
                   </div>
                 )}
               </div>
@@ -519,6 +634,9 @@ export default function PoseCounter({
               { Icon: PhoneStandIcon, ka: "ტელეფონი იატაკზე, შენკენ მიმართული", en: "Phone on the floor, facing you" },
               { Icon: CameraIcon, ka: "მხრები და ხელები კადრში უნდა ჩანდეს", en: "Shoulders and hands in frame" },
               { Icon: TimerIcon, ka: `${BATTLE_DURATION_S} წამი — რაც შეიძლება მეტი`, en: `${BATTLE_DURATION_S} seconds, max reps` },
+              ...(matchMode
+                ? [{ Icon: BoltIcon, ka: "მოწინააღმდეგე სხვა რეგიონიდან", en: "Live opponent from another region" }]
+                : []),
             ].map(({ Icon, ka, en }) => (
               <li key={ka} className="flex items-center gap-3 rounded-xl border border-border bg-black/25 px-3 py-2.5">
                 <Icon className="h-5 w-5 shrink-0 text-accent" />
@@ -563,16 +681,24 @@ export default function PoseCounter({
               {bodyVisible ? "მზადაა! · Ready" : "ხელები ჯერ არ ჩანს"}
             </div>
             <p className="mt-1 text-[11px] leading-snug text-muted">
-              მხრები და ხელები კამერაში უნდა ჩანდეს · Shoulders &amp; hands in frame
+              {matchMode
+                ? "დაყენდი სანამ ვეძებთ · Get set up while we search"
+                : "მხრები და ხელები კამერაში უნდა ჩანდეს · Shoulders & hands in frame"}
             </p>
           </div>
-          <button onClick={startCountdown} className="btn btn-primary shrink-0 px-5">
-            დაწყება
-          </button>
+          {matchMode ? (
+            <button onClick={cancelSearch} className="btn btn-ghost shrink-0 px-4">
+              გაუქმება
+            </button>
+          ) : (
+            <button onClick={startCountdown} className="btn btn-primary shrink-0 px-5">
+              დაწყება
+            </button>
+          )}
         </div>
       )}
 
-      {phase === "counting" && (
+      {phase === "counting" && !matchMode && (
         <button onClick={finish} className="btn btn-ghost py-2.5">
           დასრულება / Finish
         </button>
@@ -610,6 +736,42 @@ export default function PoseCounter({
             </div>
           )}
 
+          {matchMode && final && outcome && (
+            <div
+              className={
+                "relative w-full rounded-xl px-4 py-3 text-sm font-bold " +
+                (outcome === "won"
+                  ? "bg-success/15 text-success"
+                  : outcome === "pending"
+                    ? "bg-white/5 text-muted"
+                    : "bg-gold/15 text-gold")
+              }
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 text-left">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider opacity-70">შენ</p>
+                  <p className="tabular text-2xl font-black">{meOf(final).reps}</p>
+                </div>
+                <p className="text-xs font-extrabold opacity-70">VS</p>
+                <div className="min-w-0 text-right">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider opacity-70">
+                    {opp?.name} · {regionKa(opp?.region)}
+                  </p>
+                  <p className="tabular text-2xl font-black">{opp?.reps ?? 0}</p>
+                </div>
+              </div>
+              <p className="mt-1">
+                {outcome === "won"
+                  ? "მოიგე! · You won"
+                  : outcome === "lost"
+                    ? "წააგე, შემდეგ ჯერზე! · You lost"
+                    : outcome === "tie"
+                      ? "ფრე! · It's a tie"
+                      : "ველოდებით მოწინააღმდეგის შედეგს… · Waiting for opponent"}
+              </p>
+            </div>
+          )}
+
           <div className="relative h-5">
             {saveStatus === "saving" && <p className="text-xs text-muted">ინახება… / Saving…</p>}
             {saveStatus === "saved" && (
@@ -627,7 +789,7 @@ export default function PoseCounter({
 
           <div className="relative grid w-full grid-cols-2 gap-3">
             <button onClick={startFlow} className="btn btn-primary">
-              თავიდან
+              {matchMode ? "ახალი ბრძოლა" : "თავიდან"}
             </button>
             <a href="/leaderboard" className="btn btn-ghost">
               რეიტინგი
