@@ -187,6 +187,25 @@ body {
   }
 }
 
+@keyframes rep-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -110%) scale(1);
+  }
+}
+
+.rep-pop {
+  animation: rep-pop 700ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
 .rise-in {
   animation: rise-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }

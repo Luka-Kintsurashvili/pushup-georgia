@@ -4,13 +4,11 @@ import { ArrowLeftIcon, CrossMark } from "@/components/icons";
 export default function AuthShell({
   title,
   subtitle,
-  error,
   children,
   footer,
 }: {
   title: string;
   subtitle: string;
-  error?: string;
   children: React.ReactNode;
   footer: React.ReactNode;
 }) {
@@ -31,12 +29,6 @@ export default function AuthShell({
           <p className="text-sm text-muted">{subtitle}</p>
         </div>
       </div>
-
-      {error && (
-        <p className="mt-6 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-medium text-[#ff7b80]">
-          {error}
-        </p>
-      )}
 
       <div className="mt-6">{children}</div>
 

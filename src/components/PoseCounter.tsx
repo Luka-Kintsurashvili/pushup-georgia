@@ -11,7 +11,8 @@ import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
 import { CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
-import DuelStage, { type FighterState } from "@/components/DuelStage";
+import OpponentStage from "@/components/DuelStage";
+import DepthMeter from "@/components/DepthMeter";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
@@ -83,7 +84,8 @@ export default function PoseCounter({
   const [elapsedS, setElapsedS] = useState(0);
   const [debugAngle, setDebugAngle] = useState<number | null>(null);
   const [depth, setDepth] = useState(0);
-  const [playerState, setPlayerState] = useState<FighterState>("idle");
+  const [repPhase, setRepPhase] = useState<"up" | "down">("up");
+  const [repFlash, setRepFlash] = useState(0);
   const [reportStatus, setReportStatus] = useState<"idle" | "sending" | "sent" | "error">(
     "idle"
   );
@@ -201,23 +203,27 @@ export default function PoseCounter({
             reps: newReps,
             repJustCounted,
             depth: newDepth,
+            state: newRepPhase,
           } = repCounterRef.current.update(repFrame, performance.now());
           setDepth(newDepth);
-          setPlayerState(newDepth > 0.5 ? "pushing" : "resting");
-          if (repJustCounted) setReps(newReps);
+          setRepPhase(newRepPhase);
+          if (repJustCounted) {
+            setReps(newReps);
+            setRepFlash((n) => n + 1);
+          }
           setHint("");
         } else if (!armsVisible) {
           repCounterRef.current.interrupt();
           setDebugAngle(null);
           setDepth(0);
-          setPlayerState("idle");
-          setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
+          setRepPhase("up");
+          setHint("ვერ ვხედავ ხელებს · Can't see your arms");
         } else {
           repCounterRef.current.interrupt();
           setDebugAngle(null);
           setDepth(0);
-          setPlayerState("idle");
-          setHint("დადექით push-up პოზაში / get into push-up position to count");
+          setRepPhase("up");
+          setHint("დადექი push-up პოზაში · Get into push-up position");
         }
       }
     } else if (phase === "calibration") {
@@ -253,7 +259,7 @@ export default function PoseCounter({
         setBotReps(0);
         setDepth(0);
         setElapsedS(0);
-        setPlayerState("idle");
+        setRepPhase("up");
         setReportStatus("idle");
         finishingRef.current = false;
         startTimeRef.current = performance.now();
@@ -370,48 +376,17 @@ export default function PoseCounter({
       {cameraActive && (
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           <div className="relative min-h-0 flex-1">
-            <DuelStage
-              active={phase === "counting"}
-              pushTrigger={botDifficulty ? botReps : undefined}
-              opponentLabel={
+            <OpponentStage
+              phase={phase === "counting" ? "fighting" : "waiting"}
+              repTrigger={botDifficulty ? botReps : undefined}
+              repIntervalMs={botDifficulty ? 60000 / BOT_DIFFICULTIES[botDifficulty].repsPerMinute : undefined}
+              label={
                 botDifficulty
                   ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }
-                  : undefined
+                  : { ka: "მოწინააღმდეგე", en: "Opponent" }
               }
-              opponentReps={botDifficulty ? botReps : undefined}
-              playerState={playerState}
-              playerReps={reps}
+              reps={botDifficulty ? botReps : undefined}
             />
-
-            {phase === "counting" && (
-              <div className="absolute right-3 top-3 h-32 w-6 overflow-hidden rounded-full border border-white/15 bg-black/40 shadow-lg">
-                <div
-                  className="absolute bottom-0 left-0 w-full rounded-full bg-gradient-to-t from-accent to-gold transition-[height] duration-150 ease-out"
-                  style={{ height: `${Math.round(depth * 100)}%` }}
-                />
-              </div>
-            )}
-
-            {/* Small camera PiP — just enough to confirm you're in frame for counting. */}
-            <div className="absolute bottom-3 right-3 h-28 w-20 overflow-hidden rounded-lg border border-white/15 bg-black shadow-xl">
-              <video
-                ref={videoRef}
-                className="absolute inset-0 h-full w-full object-cover"
-                style={{ transform: "scaleX(-1)" }}
-                playsInline
-                muted
-              />
-              <canvas
-                ref={canvasRef}
-                className="absolute inset-0 h-full w-full object-cover"
-                style={{ transform: "scaleX(-1)" }}
-              />
-              {phase === "counting" && debugAngle !== null && (
-                <div className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[8px] font-mono text-white/80">
-                  {Math.round(debugAngle)}°
-                </div>
-              )}
-            </div>
 
             {phase === "initializing" && (
               <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/60">
@@ -427,12 +402,6 @@ export default function PoseCounter({
                 >
                   {countdown === 0 ? "GO!" : countdown}
                 </span>
-              </div>
-            )}
-
-            {hint && phase === "counting" && (
-              <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-gold/90 px-3 py-1 text-xs font-medium text-black">
-                {hint}
               </div>
             )}
 
@@ -484,6 +453,44 @@ export default function PoseCounter({
               </div>
             </div>
           )}
+
+          {/* Your camera: a wide strip along the bottom, with the live depth meter. */}
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-accent/30 bg-black shadow-[0_10px_30px_-12px_rgba(229,38,47,0.5)]">
+            <video
+              ref={videoRef}
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ transform: "scaleX(-1)" }}
+              playsInline
+              muted
+            />
+            <canvas
+              ref={canvasRef}
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ transform: "scaleX(-1)" }}
+            />
+            <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-extrabold backdrop-blur-md">
+              შენ <span className="font-medium text-muted">· You</span>
+            </span>
+            {phase === "counting" && debugAngle !== null && (
+              <span className="tabular absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-white/70">
+                {Math.round(debugAngle)}°
+              </span>
+            )}
+            {phase === "counting" && <DepthMeter depth={depth} repPhase={repPhase} flash={repFlash} />}
+            {phase === "counting" && repFlash > 0 && (
+              <span
+                key={repFlash}
+                className="rep-pop pointer-events-none absolute left-1/2 top-1/2 text-5xl font-black text-success drop-shadow-[0_0_16px_rgba(52,211,153,0.8)]"
+              >
+                +1
+              </span>
+            )}
+            {hint && phase === "counting" && (
+              <div className="absolute bottom-2 left-1/2 max-w-[70%] -translate-x-1/2 rounded-full bg-gold/95 px-3 py-1 text-center text-[11px] font-bold leading-tight text-black">
+                {hint}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -544,27 +551,23 @@ export default function PoseCounter({
       )}
 
       {phase === "calibration" && (
-        <div className="card flex flex-col gap-3 p-4 text-center">
-          <div
-            className={
-              "mx-auto flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold " +
-              (bodyVisible ? "bg-success/15 text-success" : "bg-gold/15 text-gold")
-            }
-          >
-            <span
+        <div className="card flex items-center gap-3 p-3">
+          <div className="min-w-0 flex-1">
+            <div
               className={
-                "h-2 w-2 rounded-full " + (bodyVisible ? "bg-success" : "animate-pulse bg-gold")
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold " +
+                (bodyVisible ? "bg-success/15 text-success" : "bg-gold/15 text-gold")
               }
-            />
-            {bodyVisible ? "მზადაა! / Looking good!" : "მკლავები ჯერ არ ჩანს / Adjusting view"}
+            >
+              <span className={"h-1.5 w-1.5 rounded-full " + (bodyVisible ? "bg-success" : "animate-pulse bg-gold")} />
+              {bodyVisible ? "მზადაა! · Ready" : "ხელები ჯერ არ ჩანს"}
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-muted">
+              მხრები და ხელები კამერაში უნდა ჩანდეს · Shoulders &amp; hands in frame
+            </p>
           </div>
-          <p className="text-sm">
-            დადე ტელეფონი ისე, რომ მხრები და ხელები ჩანდეს.
-            <br />
-            <span className="text-xs text-muted">Prop your phone so your shoulders and arms are in frame.</span>
-          </p>
-          <button onClick={startCountdown} className="btn btn-primary">
-            დაწყება / Start
+          <button onClick={startCountdown} className="btn btn-primary shrink-0 px-5">
+            დაწყება
           </button>
         </div>
       )}
