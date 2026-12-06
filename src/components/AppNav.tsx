@@ -1,16 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BoltIcon, CrossMark, MapIcon, TrophyIcon } from "@/components/icons";
+import { BoltIcon, MapIcon, TrophyIcon } from "@/components/icons";
+import { BrandLockup } from "@/components/Brand";
 
 export function TopBar({ right }: { right?: React.ReactNode }) {
   return (
     <header className="sticky top-0 z-30 -mx-4 mb-1 flex items-center justify-between border-b border-border bg-background/75 px-4 py-3 backdrop-blur-xl">
-      <a href="/workout" className="flex items-center gap-2">
-        <CrossMark className="h-5 w-auto rounded-[3px] shadow-[0_0_0_1px_rgba(255,255,255,0.15)]" />
-        <span className="text-sm font-extrabold tracking-tight">
-          რეგიონი <span className="text-accent">vs</span> რეგიონი
-        </span>
+      <a href="/workout">
+        <BrandLockup size={26} />
       </a>
       {right}
     </header>

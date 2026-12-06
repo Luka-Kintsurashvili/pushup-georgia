@@ -20,7 +20,7 @@ const notoGeorgian = Noto_Sans_Georgian({
 });
 
 export const metadata: Metadata = {
-  title: "რეგიონი vs რეგიონი",
+  title: "aizide.ge · რეგიონი vs რეგიონი",
   description: "Georgia region vs region push-up battles",
 };
 

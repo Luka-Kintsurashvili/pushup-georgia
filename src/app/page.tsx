@@ -1,6 +1,7 @@
 import { REGIONS } from "@/lib/regions";
 import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
-import { BoltIcon, CrossMark, PhoneStandIcon, TrophyIcon } from "@/components/icons";
+import { BoltIcon, PhoneStandIcon, TrophyIcon } from "@/components/icons";
+import { BrandLockup } from "@/components/Brand";
 
 function MapArt() {
   const shapes = Object.entries(GEORGIA_MAP_PATHS);
@@ -46,10 +47,7 @@ export default function Home() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-6">
       <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <CrossMark className="h-5 w-auto rounded-[3px] shadow-[0_0_0_1px_rgba(255,255,255,0.15)]" />
-          <span className="text-sm font-extrabold">რეგიონი vs რეგიონი</span>
-        </div>
+        <BrandLockup size={28} textClass="text-lg" />
         <a href="/login" className="text-sm font-semibold text-muted transition hover:text-foreground">
           შესვლა
         </a>

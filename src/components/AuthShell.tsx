@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeftIcon, CrossMark } from "@/components/icons";
+import { ArrowLeftIcon } from "@/components/icons";
+import { BrandMark } from "@/components/Brand";
 
 export default function AuthShell({
   title,
@@ -23,7 +24,7 @@ export default function AuthShell({
       </Link>
 
       <div className="rise-in mt-8 flex flex-col items-start gap-3">
-        <CrossMark className="h-8 w-auto rounded-md shadow-[0_0_0_1px_rgba(255,255,255,0.15),0_8px_24px_-8px_rgba(229,38,47,0.6)]" />
+        <BrandMark size={52} className="shadow-[0_10px_28px_-10px_rgba(229,38,47,0.7)] rounded-[12px]" />
         <div>
           <h1 className="text-3xl font-black tracking-tight">{title}</h1>
           <p className="text-sm text-muted">{subtitle}</p>
