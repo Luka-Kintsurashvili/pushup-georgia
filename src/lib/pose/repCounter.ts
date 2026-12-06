@@ -1,111 +1,127 @@
-export const UP_THRESHOLD_DEG = 150;
-export const DOWN_THRESHOLD_DEG = 100;
+// Push-up rep counter driven by shoulder movement, not elbow angle.
+//
+// Why: replaying real recordings through MediaPipe showed the elbow angle at
+// the bottom of genuine reps sits around 90–112°, right on top of any fixed
+// threshold, so an angle-based counter missed over half of real reps. What
+// separates a push-up from everything else is simpler: the shoulders drop a
+// clear distance toward the floor while the hands stay planted, then come back
+// up. Waving, standing, kneeling and fidgeting move the hands (or nothing).
+//
+// All distances are normalized by shoulder width (measured at the top of the
+// rep) so the thresholds hold at different distances from the camera, and all
+// smoothing is time-based so it behaves the same at 10 fps or 30 fps.
+
+/** Shoulder drop (× shoulder width) that counts as reaching the bottom. */
+export const DOWN_DROP_RATIO = 0.14;
+/** Fraction of the way back up (from the lowest point) that completes the rep. */
+const RETURN_FRACTION = 0.6;
+/** Hands may drift this far (× shoulder width) from where they were at the top. */
+const WRIST_DRIFT_MAX = 0.3;
 const MIN_REP_INTERVAL_MS = 350;
-
-// How many recent per-phase samples to average over. Averaging (instead of
-// comparing single frames at the exact up/down transition) is what makes
-// this resistant to one noisy landmark frame — a single bad reading can no
-// longer wreck the whole rep.
-const MOTION_SAMPLE_CAP = 10;
-
-// Minimum nose-Y movement between the "up" phase and the "down" phase,
-// normalized by shoulder width (a depth-invariant scale reference). A real
-// push-up moves the whole body — and so the head — a meaningful amount
-// relative to shoulder width between top and bottom. Lying still on the
-// floor and only waving an arm (or standing and bending an elbow) moves the
-// head/torso almost not at all, so it fails this check even though the
-// elbow-angle and posture gates alone can't tell the difference.
-const MIN_MOTION_RATIO = 0.15;
+/** Time constant of the shoulder-height smoothing filter. */
+const SMOOTH_TAU_MS = 80;
 
 export type RepState = "up" | "down";
+
+export type RepFrame = {
+  /** Mid-shoulder Y, normalized image coords (grows downward). */
+  shoulderY: number;
+  /** Horizontal distance between shoulders, normalized image coords. */
+  shoulderWidth: number;
+  /** Average position of the visible wrists. */
+  wrist: { x: number; y: number };
+};
 
 export type RepCounterResult = {
   state: RepState;
   reps: number;
   repJustCounted: boolean;
+  /** 0 at the top, 1 once the shoulders have dropped deep enough to count. */
+  depth: number;
 };
-
-function average(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return values.reduce((a, b) => a + b, 0) / values.length;
-}
 
 export class RepCounter {
   private state: RepState = "up";
   private reps = 0;
-  private lastRepTime = 0;
+  private lastRepTime = -Infinity;
 
-  private upNoseSamples: number[] = [];
-  private downNoseSamples: number[] = [];
-  private upBaselineNoseY: number | null = null;
-  private lastScale: number | null = null;
+  private smoothY: number | null = null;
+  private lastFrameMs: number | null = null;
 
-  /**
-   * Feed one frame's smoothed elbow angle (degrees), plus the nose Y
-   * (normalized image coords) and scale (shoulder width) from the same
-   * frame's pose reading, when confidently tracked. Returns current status.
-   */
-  update(elbowAngleDeg: number, nowMs: number, noseY: number | null, scale: number | null): RepCounterResult {
+  private anchorWrist: { x: number; y: number } | null = null;
+  private topY = 0;
+  private topScale = 0;
+  private bottomY = 0;
+
+  /** Feed one frame taken while the user is in push-up posture. */
+  update(frame: RepFrame, nowMs: number): RepCounterResult {
+    const alpha = this.lastFrameMs === null ? 1 : 1 - Math.exp(-(nowMs - this.lastFrameMs) / SMOOTH_TAU_MS);
+    this.smoothY = this.smoothY === null ? frame.shoulderY : this.smoothY + alpha * (frame.shoulderY - this.smoothY);
+    this.lastFrameMs = nowMs;
+    const y = this.smoothY;
+    const width = Math.max(frame.shoulderWidth, 0.05);
+
+    if (this.anchorWrist === null) {
+      this.startTop(y, width, frame.wrist);
+      return this.result(false, 0);
+    }
+
+    const drift = Math.hypot(frame.wrist.x - this.anchorWrist.x, frame.wrist.y - this.anchorWrist.y) / this.topScale;
+    if (drift > WRIST_DRIFT_MAX) {
+      // Hands moved: whatever this was, it wasn't a push-up. Start over here.
+      this.state = "up";
+      this.startTop(y, width, frame.wrist);
+      return this.result(false, 0);
+    }
+
     let repJustCounted = false;
-
-    if (scale !== null) this.lastScale = scale;
-
     if (this.state === "up") {
-      if (noseY !== null) this.pushSample(this.upNoseSamples, noseY);
-
-      if (elbowAngleDeg < DOWN_THRESHOLD_DEG) {
-        // Entering the down phase: freeze where the head was during the up
-        // phase we're leaving, as the baseline to compare the down phase against.
-        this.upBaselineNoseY = average(this.upNoseSamples);
-        this.downNoseSamples = [];
+      if (y < this.topY) {
+        this.topY = y;
+        this.topScale = width;
+      }
+      if ((y - this.topY) / this.topScale > DOWN_DROP_RATIO) {
         this.state = "down";
+        this.bottomY = y;
       }
     } else {
-      if (noseY !== null) this.pushSample(this.downNoseSamples, noseY);
-
-      if (elbowAngleDeg > UP_THRESHOLD_DEG) {
+      this.bottomY = Math.max(this.bottomY, y);
+      if (this.bottomY - y >= RETURN_FRACTION * (this.bottomY - this.topY)) {
         this.state = "up";
-
-        const dt = nowMs - this.lastRepTime;
-        if (dt >= MIN_REP_INTERVAL_MS && this.hasGenuineMotion()) {
+        if (nowMs - this.lastRepTime >= MIN_REP_INTERVAL_MS) {
           this.reps += 1;
+          this.lastRepTime = nowMs;
           repJustCounted = true;
         }
-        this.lastRepTime = nowMs;
-        this.upNoseSamples = [];
+        this.startTop(y, width, frame.wrist);
       }
     }
 
-    return { state: this.state, reps: this.reps, repJustCounted };
+    const drop = (y - this.topY) / this.topScale;
+    return this.result(repJustCounted, Math.min(1, Math.max(0, drop / DOWN_DROP_RATIO)));
   }
 
-  private pushSample(arr: number[], value: number) {
-    arr.push(value);
-    if (arr.length > MOTION_SAMPLE_CAP) arr.shift();
-  }
-
-  /**
-   * Whether the head/torso actually moved a meaningful amount between the
-   * up and down phases. Falls back to "yes" when we don't have confident
-   * nose/scale data for this cycle — better to rely on the angle signal
-   * alone than to block real reps on sparse data.
-   */
-  private hasGenuineMotion(): boolean {
-    if (this.upBaselineNoseY === null || this.lastScale === null) return true;
-    const downAvg = average(this.downNoseSamples);
-    if (downAvg === null) return true;
-
-    const delta = Math.abs(downAvg - this.upBaselineNoseY) / Math.max(this.lastScale, 0.02);
-    return delta >= MIN_MOTION_RATIO;
+  /** Call when the user leaves push-up posture or tracking is lost. */
+  interrupt() {
+    this.state = "up";
+    this.anchorWrist = null;
+    this.smoothY = null;
+    this.lastFrameMs = null;
   }
 
   reset() {
-    this.state = "up";
+    this.interrupt();
     this.reps = 0;
-    this.lastRepTime = 0;
-    this.upNoseSamples = [];
-    this.downNoseSamples = [];
-    this.upBaselineNoseY = null;
-    this.lastScale = null;
+    this.lastRepTime = -Infinity;
+  }
+
+  private startTop(y: number, width: number, wrist: { x: number; y: number }) {
+    this.topY = y;
+    this.topScale = width;
+    this.anchorWrist = wrist;
+  }
+
+  private result(repJustCounted: boolean, depth: number): RepCounterResult {
+    return { state: this.state, reps: this.reps, repJustCounted, depth };
   }
 }

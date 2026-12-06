@@ -8,7 +8,7 @@ import {
   type NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
-import { RepCounter, UP_THRESHOLD_DEG, DOWN_THRESHOLD_DEG } from "@/lib/pose/repCounter";
+import { RepCounter } from "@/lib/pose/repCounter";
 import { createClient } from "@/lib/supabase/client";
 import { CameraIcon } from "@/components/icons";
 import DuelStage, { type FighterState } from "@/components/DuelStage";
@@ -189,33 +189,31 @@ export default function PoseCounter({
     }
 
     if (landmarks) {
-      const { elbowAngleDeg, armsVisible, inPushUpPosture, noseY, scale } = upperBodyReading(landmarks);
+      const { elbowAngleDeg, armsVisible, inPushUpPosture, repFrame } = upperBodyReading(landmarks);
 
       if (phase === "calibration") {
         setBodyVisible(armsVisible);
       } else if (phase === "counting") {
         postureOkRef.current = armsVisible && inPushUpPosture;
-        if (armsVisible && inPushUpPosture) {
-          const elbowAngle = elbowSmoothRef.current.push(elbowAngleDeg);
-          setDebugAngle(elbowAngle);
-          const depthRatio = (UP_THRESHOLD_DEG - elbowAngle) / (UP_THRESHOLD_DEG - DOWN_THRESHOLD_DEG);
-          const clampedDepth = Math.min(1, Math.max(0, depthRatio));
-          setDepth(clampedDepth);
-          setPlayerState(clampedDepth > 0.5 ? "pushing" : "resting");
-          const { reps: newReps, repJustCounted } = repCounterRef.current.update(
-            elbowAngle,
-            performance.now(),
-            noseY,
-            scale
-          );
+        if (armsVisible && inPushUpPosture && repFrame) {
+          setDebugAngle(elbowSmoothRef.current.push(elbowAngleDeg));
+          const {
+            reps: newReps,
+            repJustCounted,
+            depth: newDepth,
+          } = repCounterRef.current.update(repFrame, performance.now());
+          setDepth(newDepth);
+          setPlayerState(newDepth > 0.5 ? "pushing" : "resting");
           if (repJustCounted) setReps(newReps);
           setHint("");
         } else if (!armsVisible) {
+          repCounterRef.current.interrupt();
           setDebugAngle(null);
           setDepth(0);
           setPlayerState("idle");
           setHint("ვერ ვხედავ მკლავებს — move into frame / can't see your arms");
         } else {
+          repCounterRef.current.interrupt();
           setDebugAngle(null);
           setDepth(0);
           setPlayerState("idle");
@@ -224,6 +222,8 @@ export default function PoseCounter({
       }
     } else if (phase === "calibration") {
       setBodyVisible(false);
+    } else if (phase === "counting") {
+      repCounterRef.current.interrupt();
     }
 
     rafRef.current = requestAnimationFrame(() => detectLoopRef.current());

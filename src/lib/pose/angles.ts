@@ -1,3 +1,5 @@
+import type { RepFrame } from "./repCounter";
+
 export type Point = { x: number; y: number; z?: number; visibility?: number };
 
 /** Angle at point b formed by rays b->a and b->c, in degrees. */
@@ -70,10 +72,8 @@ export type UpperBodyReading = {
   armsVisible: boolean;
   /** False unless both the arm and torso posture read as an actual push-up stance. */
   inPushUpPosture: boolean;
-  /** Nose Y (normalized image coords), or null if not confidently tracked. */
-  noseY: number | null;
-  /** Shoulder width (normalized image coords) — scale reference and depth proxy. */
-  scale: number | null;
+  /** Shoulder/wrist positions for the rep counter, or null if both shoulders aren't confidently tracked. */
+  repFrame: RepFrame | null;
 };
 
 /**
@@ -87,6 +87,7 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
   const sides: Side[] = ["left", "right"];
   const angles: number[] = [];
   const wristMargins: number[] = [];
+  const wrists: Point[] = [];
 
   for (const side of sides) {
     const isLeft = side === "left";
@@ -100,6 +101,7 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
     );
     if (vis >= ARM_VISIBILITY_MIN) {
       angles.push(angleAt(shoulder, elbow, wrist));
+      wrists.push(wrist);
 
       const upperArmLength = Math.max(Math.hypot(shoulder.x - elbow.x, shoulder.y - elbow.y), 0.01);
       wristMargins.push((wrist.y - shoulder.y) / upperArmLength);
@@ -107,7 +109,7 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
   }
 
   if (angles.length === 0) {
-    return { elbowAngleDeg: 180, armsVisible: false, inPushUpPosture: false, noseY: null, scale: null };
+    return { elbowAngleDeg: 180, armsVisible: false, inPushUpPosture: false, repFrame: null };
   }
   const elbowAngleDeg = angles.reduce((a, b) => a + b, 0) / angles.length;
   const avgWristMargin = wristMargins.reduce((a, b) => a + b, 0) / wristMargins.length;
@@ -135,16 +137,22 @@ export function upperBodyReading(landmarks: Point[]): UpperBodyReading {
     torsoHorizontal = ratio < TORSO_HORIZONTAL_RATIO;
   }
 
-  const nose = landmarks[LANDMARK.NOSE];
-  const noseY = (nose?.visibility ?? 0) >= ARM_VISIBILITY_MIN ? nose.y : null;
-  const scale =
-    leftShoulder && rightShoulder ? Math.max(Math.abs(leftShoulder.x - rightShoulder.x), 0.02) : null;
+  const repFrame: RepFrame | null =
+    shoulderYs.length === 2
+      ? {
+          shoulderY: (leftShoulder.y + rightShoulder.y) / 2,
+          shoulderWidth: Math.abs(leftShoulder.x - rightShoulder.x),
+          wrist: {
+            x: wrists.reduce((s, p) => s + p.x, 0) / wrists.length,
+            y: wrists.reduce((s, p) => s + p.y, 0) / wrists.length,
+          },
+        }
+      : null;
 
   return {
     elbowAngleDeg,
     armsVisible: true,
     inPushUpPosture: wristsPlanted && torsoHorizontal,
-    noseY,
-    scale,
+    repFrame,
   };
 }
