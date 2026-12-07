@@ -15,7 +15,7 @@
 // recordings (thigh, arms straight): toes about 0.2, knees about 0.5, standing 0.6 and up.
 
 import { LANDMARK, type Point } from "./angles";
-import type { RepFrame } from "./repCounter";
+import type { DepthFrame } from "./depthCounter";
 
 const SHOULDER_VISIBILITY_MIN = 0.3;
 /** How far (× shoulder width) the hips or the nose may sit to the side of the shoulders' middle. */
@@ -78,11 +78,11 @@ function shoulderWidth(landmarks: Point[], aspect: number): number {
 }
 
 /** Is this frame usable? `aspect` is the camera picture's width / height. */
-export function readBody(landmarks: Point[], aspect: number): { status: BodyStatus; repFrame: RepFrame | null } {
+export function readBody(landmarks: Point[], aspect: number): { status: BodyStatus; frame: DepthFrame | null } {
   const l = landmarks[LANDMARK.LEFT_SHOULDER];
   const r = landmarks[LANDMARK.RIGHT_SHOULDER];
   if (Math.min(l?.visibility ?? 0, r?.visibility ?? 0) < SHOULDER_VISIBILITY_MIN) {
-    return { status: "not_visible", repFrame: null };
+    return { status: "not_visible", frame: null };
   }
   const width = shoulderWidth(landmarks, aspect);
   const shoulders = middle(landmarks, LANDMARK.LEFT_SHOULDER, LANDMARK.RIGHT_SHOULDER);
@@ -91,10 +91,10 @@ export function readBody(landmarks: Point[], aspect: number): { status: BodyStat
   const slope = Math.abs(l.y - r.y) / Math.max(Math.abs(l.x - r.x) * aspect, 0.001);
 
   if (sideways(hips) > SIDEWAYS_MAX || sideways(landmarks[LANDMARK.NOSE]) > SIDEWAYS_MAX || slope > SHOULDER_SLOPE_MAX) {
-    return { status: "not_facing", repFrame: null };
+    return { status: "not_facing", frame: null };
   }
-  if ((hips.y - shoulders.y) / width > TORSO_MAX) return { status: "upright", repFrame: null };
-  return { status: "ok", repFrame: { shoulderY: shoulders.y, shoulderWidth: Math.abs(l.x - r.x) } };
+  if ((hips.y - shoulders.y) / width > TORSO_MAX) return { status: "upright", frame: null };
+  return { status: "ok", frame: { shoulderY: shoulders.y, shoulderWidth: width, feetY: middle(landmarks, LANDMARK.LEFT_ANKLE, LANDMARK.RIGHT_ANKLE).y } };
 }
 
 export function feetInPicture(landmarks: Point[]): boolean {

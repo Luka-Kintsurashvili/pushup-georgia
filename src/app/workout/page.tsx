@@ -6,6 +6,7 @@ import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
 import MyStats from "@/components/MyStats";
 import OpenInBrowser from "@/components/OpenInBrowser";
+import PreloadBattle from "@/components/PreloadBattle";
 import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 
@@ -94,6 +95,7 @@ export default async function WorkoutHubPage() {
         </section>
       </main>
       <BottomNav />
+      <PreloadBattle />
     </>
   );
 }

@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  FilesetResolver,
-  PoseLandmarker,
-  DrawingUtils,
-  type NormalizedLandmark,
-} from "@mediapipe/tasks-vision";
+import { PoseLandmarker, DrawingUtils, type NormalizedLandmark } from "@mediapipe/tasks-vision";
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
 import { BODY_GAP_MS, feetInPicture, LegCheck, readBody, type BodyProblem, type BodyVerdict } from "@/lib/pose/bodyCheck";
+import { DepthCounter, TARGET_DEPTH } from "@/lib/pose/depthCounter";
+import { loadPoseLandmarker } from "@/lib/pose/poseModel";
 import { createClient } from "@/lib/supabase/client";
 import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import OpponentStage from "@/components/DuelStage";
@@ -23,10 +20,6 @@ import { meOf, opponentOf } from "@/lib/match";
 import { REGIONS } from "@/lib/regions";
 
 const regionKa = (key: string | null | undefined) => REGIONS.find((r) => r.key === key)?.ka ?? key ?? "";
-
-const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
 // Fixed battle length: short and the same for everyone, so doing real
 // push-ups is just faster and more comfortable than trying to game the
@@ -113,16 +106,19 @@ export default function PoseCounter({
   regionLabel: string;
   autoStart?: boolean;
   botDifficulty?: BotDifficulty | null;
-  /** Count by shoulders and legs instead of hands, and refuse knees, standing and a moving phone. Testers only for now. */
+  /** Count by real depth instead of hands, and refuse knees, standing and a moving phone. Testers only for now. */
   checkBody?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const landmarkerRef = useRef<PoseLandmarker | null>(null);
+  /** The model while it loads, so trying again after a camera error doesn't download it twice. */
+  const loadingRef = useRef<Promise<PoseLandmarker> | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
+  const depthCounterRef = useRef(new DepthCounter());
   const legCheckRef = useRef(new LegCheck());
   /** Last frame where the body was readable, so a blurry frame or two doesn't throw a push-up away. */
   const lastBodyMsRef = useRef(-Infinity);
@@ -144,6 +140,8 @@ export default function PoseCounter({
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [cameraOn, setCameraOn] = useState(false);
+  const [loadPct, setLoadPct] = useState(0);
   const [bodyVisible, setBodyVisible] = useState(false);
   const [countdown, setCountdown] = useState(3);
   const [reps, setReps] = useState(0);
@@ -193,37 +191,48 @@ export default function PoseCounter({
     };
   }, []);
 
+  /** Starts the download, or picks up the one already running. */
+  function loadModel(): Promise<PoseLandmarker> {
+    if (landmarkerRef.current) return Promise.resolve(landmarkerRef.current);
+    loadingRef.current ??= loadPoseLandmarker((done) => setLoadPct(Math.floor(done * 100))).then(
+      (landmarker) => {
+        loadingRef.current = null;
+        if (mountedRef.current) landmarkerRef.current = landmarker;
+        else landmarker.close();
+        return landmarker;
+      },
+      (err) => {
+        loadingRef.current = null;
+        throw err;
+      }
+    );
+    return loadingRef.current;
+  }
+
   async function startFlow() {
     setErrorMessage("");
+    setCameraOn(false);
     setBodyVisible(false);
     setSaveStatus("idle");
     setSearchSecs(0);
     setPhase("initializing");
     try {
-      if (!landmarkerRef.current) {
-        const vision = await FilesetResolver.forVisionTasks(WASM_BASE);
-        const landmarker = await PoseLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numPoses: 1,
-        });
-        if (!mountedRef.current) {
-          landmarker.close();
-          return;
-        }
-        landmarkerRef.current = landmarker;
-      }
-
+      // Camera first: players see themselves right away while the model downloads.
+      const model = loadModel();
+      model.catch(() => {}); // Handled below, once the camera is on.
       const stream = await getFrontCameraStream();
-      if (!mountedRef.current) {
+      // With permission already given, the camera can be faster than the first render of the <video>.
+      while (mountedRef.current && !videoRef.current) await new Promise((r) => setTimeout(r, 16));
+      if (!mountedRef.current || !videoRef.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      setCameraOn(true);
+      await model;
+      if (!mountedRef.current) return;
 
       setPhase("calibration");
       // Start looking for an opponent right away; you finish setting up the phone while you wait.
@@ -279,15 +288,15 @@ export default function PoseCounter({
 
     if (landmarks && checkBody) {
       const aspect = video.videoWidth / video.videoHeight;
-      const { status, repFrame } = readBody(landmarks, aspect);
+      const { status, frame } = readBody(landmarks, aspect);
       if (phase === "calibration") {
         setBodyVisible(status !== "not_visible" && feetInPicture(landmarks));
       } else if (phase === "counting") {
         const now = performance.now();
-        if (status !== "ok" || !repFrame) {
+        if (status !== "ok" || !frame) {
           if (now - lastBodyMsRef.current > BODY_GAP_MS) {
             postureOkRef.current = false;
-            repCounterRef.current.interrupt();
+            depthCounterRef.current.interrupt();
             legCheckRef.current.reset();
             setDepth(0);
             setRepPhase("up");
@@ -297,7 +306,7 @@ export default function PoseCounter({
           lastBodyMsRef.current = now;
           postureOkRef.current = true;
           legCheckRef.current.update(landmarks, aspect, now);
-          const result = repCounterRef.current.update(repFrame, now);
+          const result = depthCounterRef.current.update(frame, now);
           setDepth(result.depth);
           setRepPhase(result.state);
           setHint("");
@@ -357,6 +366,7 @@ export default function PoseCounter({
     } else if (phase === "counting" && performance.now() - lastBodyMsRef.current > BODY_GAP_MS) {
       // Without the body check lastBodyMsRef is never set, so this always starts over.
       repCounterRef.current.interrupt();
+      depthCounterRef.current.interrupt();
       legCheckRef.current.reset();
     }
 
@@ -379,6 +389,7 @@ export default function PoseCounter({
   /** Reset everything and start the 30s clock. `startedAtMs` (local clock) aligns both phones in a match. */
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
+    depthCounterRef.current.reset();
     legCheckRef.current.reset();
     lastBodyMsRef.current = -Infinity;
     elbowSmoothRef.current.reset();
@@ -608,7 +619,21 @@ export default function PoseCounter({
 
             {phase === "initializing" && (
               <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/60">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <div className="w-full max-w-[220px] px-4 text-center">
+                  <p className="text-sm font-bold">
+                    {loadPct < 100 ? "იტვირთება…" : cameraOn ? "თითქმის მზადაა…" : "ველოდებით კამერას…"}{" "}
+                    {loadPct < 100 && <span className="tabular">{loadPct}%</span>}
+                  </p>
+                  <p className="text-[11px] text-muted">
+                    {loadPct < 100 ? "Loading, only slow the first time" : cameraOn ? "Almost ready" : "Waiting for the camera"}
+                  </p>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-200"
+                      style={{ width: `${Math.max(4, loadPct)}%` }}
+                    />
+                  </div>
+                </div>
               </div>
             )}
 
@@ -706,7 +731,9 @@ export default function PoseCounter({
                 {Math.round(debugAngle)}°
               </span>
             )}
-            {phase === "counting" && <DepthMeter depth={depth} repPhase={repPhase} flash={repFlash} />}
+            {phase === "counting" && (
+              <DepthMeter depth={depth} repPhase={repPhase} flash={repFlash} target={checkBody ? TARGET_DEPTH : 1} />
+            )}
             {phase === "counting" && repFlash > 0 && (
               <span
                 key={repFlash}
@@ -781,7 +808,9 @@ export default function PoseCounter({
       {phase === "initializing" && <OpenInBrowser path="/login" />}
       {phase === "initializing" && (
         <p className="text-center text-sm text-muted">
-          იტვირთება… თუ ტელეფონი კამერას გკითხავს, დააჭირე „დაშვებას“ · Tap Allow if asked for the camera
+          {cameraOn
+            ? "დადე ტელეფონი იატაკზე, შენკენ მიმართული · Put the phone on the floor, facing you"
+            : "თუ ტელეფონი კამერას გკითხავს, დააჭირე „დაშვებას“ · Tap Allow if asked for the camera"}
         </p>
       )}
 

@@ -28,8 +28,8 @@ export type RepFrame = {
   shoulderY: number;
   /** Horizontal distance between shoulders, normalized image coords. */
   shoulderWidth: number;
-  /** Average position of the visible wrists. Leave out to count without watching the hands. */
-  wrist?: { x: number; y: number };
+  /** Average position of the visible wrists. */
+  wrist: { x: number; y: number };
 };
 
 export type RepCounterResult = {
@@ -48,8 +48,7 @@ export class RepCounter {
   private smoothY: number | null = null;
   private lastFrameMs: number | null = null;
 
-  private started = false;
-  private anchorWrist: { x: number; y: number } | undefined;
+  private anchorWrist: { x: number; y: number } | null = null;
   private topY = 0;
   private topScale = 0;
   private bottomY = 0;
@@ -62,15 +61,12 @@ export class RepCounter {
     const y = this.smoothY;
     const width = Math.max(frame.shoulderWidth, 0.05);
 
-    if (!this.started) {
+    if (this.anchorWrist === null) {
       this.startTop(y, width, frame.wrist);
       return this.result(false, 0);
     }
 
-    const drift =
-      frame.wrist && this.anchorWrist
-        ? Math.hypot(frame.wrist.x - this.anchorWrist.x, frame.wrist.y - this.anchorWrist.y) / this.topScale
-        : 0;
+    const drift = Math.hypot(frame.wrist.x - this.anchorWrist.x, frame.wrist.y - this.anchorWrist.y) / this.topScale;
     if (drift > WRIST_DRIFT_MAX) {
       // Hands moved: whatever this was, it wasn't a push-up. Start over here.
       this.state = "up";
@@ -112,7 +108,7 @@ export class RepCounter {
   /** Call when the user leaves push-up posture or tracking is lost. */
   interrupt() {
     this.state = "up";
-    this.started = false;
+    this.anchorWrist = null;
     this.smoothY = null;
     this.lastFrameMs = null;
   }
@@ -123,8 +119,7 @@ export class RepCounter {
     this.lastRepTime = -Infinity;
   }
 
-  private startTop(y: number, width: number, wrist: RepFrame["wrist"]) {
-    this.started = true;
+  private startTop(y: number, width: number, wrist: { x: number; y: number }) {
     this.topY = y;
     this.topScale = width;
     this.anchorWrist = wrist;
