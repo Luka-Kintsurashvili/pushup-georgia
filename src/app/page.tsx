@@ -2,6 +2,7 @@ import { REGIONS } from "@/lib/regions";
 import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
 import { BoltIcon, PhoneStandIcon, TrophyIcon } from "@/components/icons";
 import { BrandLockup, MapCredit } from "@/components/Brand";
+import OpenInBrowser from "@/components/OpenInBrowser";
 
 function MapArt() {
   const shapes = Object.entries(GEORGIA_MAP_PATHS);
@@ -52,6 +53,8 @@ export default function Home() {
           შესვლა
         </a>
       </header>
+
+      <OpenInBrowser path="/" className="mt-5" />
 
       <section className="rise-in mt-8 flex flex-col items-center text-center">
         <span className="chip text-muted">

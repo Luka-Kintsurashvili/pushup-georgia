@@ -1,4 +1,5 @@
 import AuthShell from "@/components/AuthShell";
+import OpenInBrowser from "@/components/OpenInBrowser";
 import { LoginForm } from "@/components/AuthForms";
 
 export default function LoginPage() {
@@ -15,6 +16,7 @@ export default function LoginPage() {
         </>
       }
     >
+      <OpenInBrowser path="/login" className="mb-4" />
       <LoginForm />
     </AuthShell>
   );

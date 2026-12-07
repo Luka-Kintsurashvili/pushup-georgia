@@ -13,6 +13,8 @@ import { createClient } from "@/lib/supabase/client";
 import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import OpponentStage from "@/components/DuelStage";
 import DepthMeter from "@/components/DepthMeter";
+import OpenInBrowser from "@/components/OpenInBrowser";
+import { isInAppBrowser } from "@/lib/inAppBrowser";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 import { useMatch } from "@/components/useMatch";
 import { meOf, opponentOf } from "@/lib/match";
@@ -50,6 +52,8 @@ const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "
 /** Browser camera errors → what the player can do about it. */
 function startErrorMessage(err: unknown): string {
   const name = err instanceof Error ? err.name : "";
+  if (["NotAllowedError", "SecurityError", "NoCameraApiError"].includes(name) && isInAppBrowser(navigator.userAgent))
+    return "კამერა ვერ ჩაირთო · The camera couldn't start here";
   if (name === "NotAllowedError" || name === "SecurityError")
     return "კამერა დაბლოკილია. ბრაუზერის პარამეტრებში ჩართე კამერა ამ საიტისთვის და სცადე ისევ · Camera is blocked. Allow it for this site in your browser settings";
   if (name === "NoCameraApiError")
@@ -696,6 +700,7 @@ export default function PoseCounter({
         </div>
       )}
 
+      {phase === "initializing" && <OpenInBrowser path="/login" />}
       {phase === "initializing" && (
         <p className="text-center text-sm text-muted">
           იტვირთება… თუ ტელეფონი კამერას გკითხავს, დააჭირე „დაშვებას“ · Tap Allow if asked for the camera
@@ -711,6 +716,7 @@ export default function PoseCounter({
           <button onClick={startFlow} className="btn btn-primary">
             სცადე ისევ / Try again
           </button>
+          <OpenInBrowser path="/login" />
         </div>
       )}
 

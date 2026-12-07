@@ -3,6 +3,7 @@ import { REGIONS, type RegionKey } from "@/lib/regions";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
+import OpenInBrowser from "@/components/OpenInBrowser";
 import { BoltIcon, BotIcon, TimerIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 
@@ -28,6 +29,8 @@ export default async function WorkoutHubPage() {
     <>
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-32">
         <TopBar />
+        {/* The real browser has its own cookies, so signed-in players log in again there. */}
+        <OpenInBrowser path="/login" />
 
         <section className="rise-in flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-[#7a1018] text-xl font-black uppercase shadow-lg shadow-accent/20">

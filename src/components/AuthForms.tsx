@@ -9,6 +9,7 @@ import { signup } from "@/app/signup/actions";
 import { completeProfile } from "@/app/welcome/actions";
 import { GoogleIcon } from "@/components/icons";
 import type { AuthFormState } from "@/lib/authErrors";
+import { isInAppBrowser } from "@/lib/inAppBrowser";
 import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
 import { SIGNUP_REGIONS, type RegionKey } from "@/lib/regions";
 
@@ -72,12 +73,6 @@ function Message({ state }: { state: AuthFormState }) {
       </p>
     );
   return null;
-}
-
-/** Google refuses to sign people in inside app browsers (TikTok, Instagram, Facebook…). */
-function isInAppBrowser(ua: string) {
-  if (/musical_ly|Bytedance|TikTok|trill|Instagram|FBAN|FBAV|FB_IAB|Messenger|Snapchat|; wv\)/i.test(ua)) return true;
-  return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);
 }
 
 function GoogleButton() {
