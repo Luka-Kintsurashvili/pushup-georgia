@@ -34,6 +34,9 @@ export default function AuthShell({
       <div className="mt-6">{children}</div>
 
       <div className="mt-6 text-center text-sm text-muted">{footer}</div>
+      <a href="/privacy" className="mt-4 text-center text-[11px] text-muted underline">
+        კონფიდენციალურობა / Privacy
+      </a>
     </main>
   );
 }

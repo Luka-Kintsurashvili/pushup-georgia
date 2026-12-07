@@ -2,33 +2,26 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { SIGNUP_REGIONS, type RegionKey } from "@/lib/regions";
+import { createProfile, regionError, usernameError, USERNAME_TAKEN } from "@/lib/profileRules";
 import { friendlyAuthError, type AuthFormState } from "@/lib/authErrors";
-
-const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,24}$/u;
 
 export async function signup(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const username = String(formData.get("username") ?? "").trim();
-  const region = String(formData.get("region") ?? "") as RegionKey;
+  const region = String(formData.get("region") ?? "");
   const values = { email, username, region };
 
   if (!email || !password || !username) {
     return { error: "ყველა ველი აუცილებელია · All fields are required", values };
   }
-  if (!USERNAME_RE.test(username)) {
-    return {
-      error: "სახელი: 3–24 სიმბოლო, ასოები, ციფრები, _ . - · Username: 3–24 letters, numbers, _ . -",
-      values,
-    };
-  }
+  const badUsername = usernameError(username);
+  if (badUsername) return { error: badUsername, values };
   if (password.length < 6) {
     return { error: friendlyAuthError("Password should be at least 6 characters"), values };
   }
-  if (!SIGNUP_REGIONS.some((r) => r.key === region)) {
-    return { error: "აირჩიე რეგიონი · Pick your region", values };
-  }
+  const badRegion = regionError(region);
+  if (badRegion) return { error: badRegion, values };
 
   const supabase = await createClient();
 
@@ -36,7 +29,7 @@ export async function signup(_prev: AuthFormState, formData: FormData): Promise<
   // username would leave an account with no profile behind, and the next
   // attempt would fail with "already registered".
   const { data: taken } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
-  if (taken) return { error: "ეს სახელი დაკავებულია · Username is taken", values };
+  if (taken) return { error: USERNAME_TAKEN, values };
 
   let userId: string | null = null;
   const { data, error } = await supabase.auth.signUp({ email, password });
@@ -59,11 +52,8 @@ export async function signup(_prev: AuthFormState, formData: FormData): Promise<
     userId = data.user.id;
   }
 
-  const { error: profileError } = await supabase.from("profiles").insert({ id: userId, username, region });
-  if (profileError) {
-    if (profileError.code === "23505") return { error: "ეს სახელი დაკავებულია · Username is taken", values };
-    return { error: profileError.message, values };
-  }
+  const profileError = await createProfile(supabase, { id: userId, username, region });
+  if (profileError) return { error: profileError, values };
 
   redirect("/workout");
 }

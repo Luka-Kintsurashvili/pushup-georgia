@@ -1,9 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useFormStatus } from "react-dom";
+import { signInWithGoogle } from "@/app/auth/actions";
 import { login } from "@/app/login/actions";
 import { signup } from "@/app/signup/actions";
+import { completeProfile } from "@/app/welcome/actions";
+import { GoogleIcon } from "@/components/icons";
 import type { AuthFormState } from "@/lib/authErrors";
 import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
 import { SIGNUP_REGIONS, type RegionKey } from "@/lib/regions";
@@ -70,32 +74,89 @@ function Message({ state }: { state: AuthFormState }) {
   return null;
 }
 
+/** Google refuses to sign people in inside app browsers (TikTok, Instagram, Facebook…). */
+function isInAppBrowser(ua: string) {
+  if (/musical_ly|Bytedance|TikTok|trill|Instagram|FBAN|FBAV|FB_IAB|Messenger|Snapchat|; wv\)/i.test(ua)) return true;
+  return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);
+}
+
+function GoogleButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="btn w-full bg-white text-[#1f1f1f] hover:bg-white/90 disabled:opacity-70">
+      <GoogleIcon className="h-5 w-5" />
+      {pending ? "იხსნება…" : "Google-ით გაგრძელება"}
+    </button>
+  );
+}
+
+function GoogleReturnError() {
+  if (useSearchParams().get("error") !== "google") return null;
+  return <Message state={{ error: "Google-ით შესვლა ვერ მოხერხდა, სცადე ისევ · Google sign-in failed, try again" }} />;
+}
+
+function GoogleSignIn() {
+  const [blockedHost, setBlockedHost] = useState("");
+  return (
+    <div className="mb-4 flex flex-col gap-4">
+      <Suspense>
+        <GoogleReturnError />
+      </Suspense>
+      <form
+        action={signInWithGoogle}
+        onSubmit={(e) => {
+          if (!isInAppBrowser(navigator.userAgent)) return;
+          e.preventDefault();
+          setBlockedHost(window.location.host);
+        }}
+      >
+        <GoogleButton />
+      </form>
+      {blockedHost && (
+        <Message
+          state={{
+            error: `Google აქ არ მუშაობს. გახსენი ${blockedHost} Safari-ში ან Chrome-ში, ან გამოიყენე ელ. ფოსტა · Open this site in Safari or Chrome, or use email below`,
+          }}
+        />
+      )}
+      <div className="flex items-center gap-3 text-xs text-muted">
+        <span className="h-px flex-1 bg-border-strong" />
+        ან / or
+        <span className="h-px flex-1 bg-border-strong" />
+      </div>
+    </div>
+  );
+}
+
 export function LoginForm() {
   const [state, action] = useActionState(login, {} as AuthFormState);
   return (
-    <form action={action} className="card flex flex-col gap-4 p-5">
-      <Message state={state} />
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">ელ. ფოსტა / Email</Label>
-        <input
-          key={state.values?.email}
-          id="email"
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          defaultValue={state.values?.email}
-          required
-          className="field"
-          {...plainText}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">პაროლი / Password</Label>
-        <PasswordInput id="password" autoComplete="current-password" />
-      </div>
-      <Submit pendingText="შესვლა…">შესვლა / Log in</Submit>
-    </form>
+    <>
+      <GoogleSignIn />
+      <form action={action} className="card flex flex-col gap-4 p-5">
+        <Message state={state} />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="email">ელ. ფოსტა / Email</Label>
+          <input
+            key={state.values?.email}
+            id="email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            defaultValue={state.values?.email}
+            required
+            className="field"
+            {...plainText}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="password">პაროლი / Password</Label>
+          <PasswordInput id="password" autoComplete="current-password" />
+        </div>
+        <Submit pendingText="შესვლა…">შესვლა / Log in</Submit>
+      </form>
+    </>
   );
 }
 
@@ -158,53 +219,80 @@ function RegionPicker({ initial }: { initial?: string }) {
   );
 }
 
+function UsernameField({ username }: { username?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor="username">მომხმარებლის სახელი / Username</Label>
+      <input
+        key={`u-${username}`}
+        id="username"
+        name="username"
+        autoComplete="username"
+        defaultValue={username}
+        required
+        minLength={3}
+        maxLength={24}
+        className="field"
+        {...plainText}
+      />
+    </div>
+  );
+}
+
+function RegionField({ region }: { region?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-semibold">რეგიონი / Region</span>
+      <RegionPicker key={`r-${region}`} initial={region} />
+      <p className="text-[11px] text-gold/90">რეგიონს შემდეგ ვეღარ შეცვლი · Region can&apos;t be changed later</p>
+    </div>
+  );
+}
+
 export function SignupForm() {
   const [state, action] = useActionState(signup, {} as AuthFormState);
   const v = state.values ?? {};
   return (
+    <>
+      <GoogleSignIn />
+      <form action={action} className="card flex flex-col gap-4 p-5">
+        <Message state={state} />
+        <UsernameField username={v.username} />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="email">ელ. ფოსტა / Email</Label>
+          <input
+            key={`e-${v.email}`}
+            id="email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            defaultValue={v.email}
+            required
+            className="field"
+            {...plainText}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="password">პაროლი / Password</Label>
+          <PasswordInput id="password" autoComplete="new-password" minLength={6} />
+          <p className="text-[11px] text-muted">მინიმუმ 6 სიმბოლო · At least 6 characters</p>
+        </div>
+        <RegionField region={v.region} />
+        <Submit pendingText="იქმნება…">შექმენი ანგარიში</Submit>
+      </form>
+    </>
+  );
+}
+
+export function WelcomeForm() {
+  const [state, action] = useActionState(completeProfile, {} as AuthFormState);
+  return (
     <form action={action} className="card flex flex-col gap-4 p-5">
       <Message state={state} />
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="username">მომხმარებლის სახელი / Username</Label>
-        <input
-          key={`u-${v.username}`}
-          id="username"
-          name="username"
-          autoComplete="username"
-          defaultValue={v.username}
-          required
-          minLength={3}
-          maxLength={24}
-          className="field"
-          {...plainText}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">ელ. ფოსტა / Email</Label>
-        <input
-          key={`e-${v.email}`}
-          id="email"
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          defaultValue={v.email}
-          required
-          className="field"
-          {...plainText}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">პაროლი / Password</Label>
-        <PasswordInput id="password" autoComplete="new-password" minLength={6} />
-        <p className="text-[11px] text-muted">მინიმუმ 6 სიმბოლო · At least 6 characters</p>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">რეგიონი / Region</span>
-        <RegionPicker key={`r-${v.region}`} initial={v.region} />
-        <p className="text-[11px] text-gold/90">რეგიონს შემდეგ ვეღარ შეცვლი · Region can&apos;t be changed later</p>
-      </div>
-      <Submit pendingText="იქმნება…">შექმენი ანგარიში</Submit>
+      <UsernameField username={state.values?.username} />
+      <RegionField region={state.values?.region} />
+      <Submit pendingText="ინახება…">დაწყება</Submit>
     </form>
   );
 }

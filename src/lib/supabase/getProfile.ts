@@ -13,10 +13,10 @@ export async function requireProfile() {
     .from("profiles")
     .select("username, region")
     .eq("id", userData.user.id)
-    .single();
+    .maybeSingle();
 
   if (!profile) {
-    redirect("/signup");
+    redirect("/welcome");
   }
 
   return { supabase, profile: profile! };

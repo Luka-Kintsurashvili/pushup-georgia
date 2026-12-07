@@ -107,6 +107,9 @@ export default function Home() {
         ))}
       </ol>
       <MapCredit className="mt-8" />
+      <a href="/privacy" className="mt-2 text-center text-[11px] text-muted underline">
+        კონფიდენციალურობა / Privacy
+      </a>
     </main>
   );
 }
