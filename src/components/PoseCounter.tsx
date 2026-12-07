@@ -29,6 +29,10 @@ const MODEL_URL =
 // detector for the full stretch of a longer set.
 const BATTLE_DURATION_S = 30;
 
+/** The bot gets into a plank before its first rep. */
+const BOT_WARMUP_MS = 1000;
+const botIntervalMs = (d: BotDifficulty) => (BATTLE_DURATION_S * 1000 - BOT_WARMUP_MS) / BOT_DIFFICULTIES[d].reps;
+
 /** With nobody online the search can take forever, so offer a bot after this long. */
 const OFFER_BOT_AFTER_S = 12;
 
@@ -365,24 +369,23 @@ export default function PoseCounter({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, elapsedS]);
 
-  // Bot opponent: ticks off its own reps at a pace set by difficulty, with
-  // some jitter so it doesn't feel mechanical.
+  // Bot opponent: its reps are spread over the whole battle so it always ends
+  // on its set total, with some jitter so it doesn't feel mechanical.
   useEffect(() => {
     if (phase !== "counting" || !botDifficulty) return;
-    let cancelled = false;
+    const total = BOT_DIFFICULTIES[botDifficulty].reps;
+    const intervalMs = botIntervalMs(botDifficulty);
     let timer: ReturnType<typeof setTimeout>;
-    const avgIntervalMs = 60000 / BOT_DIFFICULTIES[botDifficulty].repsPerMinute;
-    function tick() {
-      if (cancelled) return;
-      setBotReps((r) => r + 1);
-      const jitter = 0.7 + Math.random() * 0.6;
-      timer = setTimeout(tick, avgIntervalMs * jitter);
+    function scheduleRep(n: number) {
+      if (n > total) return;
+      const at = BOT_WARMUP_MS + (n - 0.5 + (Math.random() - 0.5) * 0.3) * intervalMs;
+      timer = setTimeout(() => {
+        setBotReps(n);
+        scheduleRep(n + 1);
+      }, startTimeRef.current + at - performance.now());
     }
-    timer = setTimeout(tick, avgIntervalMs * (0.7 + Math.random() * 0.6));
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    scheduleRep(1);
+    return () => clearTimeout(timer);
   }, [phase, botDifficulty]);
 
   function startCountdown() {
@@ -499,7 +502,7 @@ export default function PoseCounter({
             <OpponentStage
               phase={phase === "counting" ? "fighting" : "waiting"}
               repTrigger={rivalReps ?? 0}
-              repIntervalMs={botDifficulty ? 60000 / BOT_DIFFICULTIES[botDifficulty].repsPerMinute : undefined}
+              repIntervalMs={botDifficulty ? botIntervalMs(botDifficulty) : undefined}
               label={
                 botDifficulty
                   ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }

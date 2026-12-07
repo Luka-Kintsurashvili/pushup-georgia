@@ -2,11 +2,12 @@ export type BotDifficulty = "easy" | "medium" | "hard";
 
 export const BOT_DIFFICULTIES: Record<
   BotDifficulty,
-  { ka: string; en: string; repsPerMinute: number }
+  /** `reps` is the bot's total in a full 30-second battle. */
+  { ka: string; en: string; reps: number }
 > = {
-  easy: { ka: "ადვილი", en: "Easy", repsPerMinute: 18 },
-  medium: { ka: "საშუალო", en: "Medium", repsPerMinute: 32 },
-  hard: { ka: "რთული", en: "Hard", repsPerMinute: 48 },
+  easy: { ka: "ადვილი", en: "Easy", reps: 10 },
+  medium: { ka: "საშუალო", en: "Medium", reps: 25 },
+  hard: { ka: "რთული", en: "Hard", reps: 40 },
 };
 
 export function isBotDifficulty(value: string | undefined): value is BotDifficulty {

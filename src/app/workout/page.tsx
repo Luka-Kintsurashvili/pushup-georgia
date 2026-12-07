@@ -115,7 +115,7 @@ export default async function WorkoutHubPage() {
                     ))}
                   </span>
                   <span className={"text-sm font-bold " + BOT_TONES[i]}>{diff.ka}</span>
-                  <span className="text-[10px] text-muted">~{Math.round(diff.repsPerMinute / 2)} / 30 წმ</span>
+                  <span className="text-[10px] text-muted">{diff.reps} / 30 წმ</span>
                 </a>
               );
             })}
