@@ -57,7 +57,7 @@ function startErrorMessage(err: unknown): string {
   if (name === "NotAllowedError" || name === "SecurityError")
     return "კამერა დაბლოკილია. ბრაუზერის პარამეტრებში ჩართე კამერა ამ საიტისთვის და სცადე ისევ · Camera is blocked. Allow it for this site in your browser settings";
   if (name === "NoCameraApiError")
-    return "ეს ბრაუზერი კამერას ვერ ხსნის. გახსენი საიტი Chrome-ში ან Safari-ში · Open this site in Chrome or Safari to use the camera";
+    return "ეს ბრაუზერი კამერას ვერ ხსნის. გახსენი საიტი Google Chrome-ში · Open this site in Google Chrome to use the camera";
   if (name === "NotFoundError" || name === "OverconstrainedError") return "კამერა ვერ მოიძებნა · No camera found";
   if (name === "NotReadableError" || name === "AbortError")
     return "კამერას სხვა აპი იყენებს. დახურე ის და სცადე ისევ · Another app is using the camera";

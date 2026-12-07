@@ -91,7 +91,7 @@ function GoogleReturnError() {
 }
 
 function GoogleSignIn() {
-  const [blockedHost, setBlockedHost] = useState("");
+  const [blocked, setBlocked] = useState(false);
   return (
     <div className="mb-4 flex flex-col gap-4">
       <Suspense>
@@ -102,15 +102,15 @@ function GoogleSignIn() {
         onSubmit={(e) => {
           if (!isInAppBrowser(navigator.userAgent)) return;
           e.preventDefault();
-          setBlockedHost(window.location.host);
+          setBlocked(true);
         }}
       >
         <GoogleButton />
       </form>
-      {blockedHost && (
+      {blocked && (
         <Message
           state={{
-            error: `Google აქ არ მუშაობს. გახსენი ${blockedHost} Safari-ში ან Chrome-ში, ან გამოიყენე ელ. ფოსტა · Open this site in Safari or Chrome, or use email below`,
+            error: "Google-ით შესვლა აქ არ მუშაობს. ჯერ დააჭირე ყვითელ ღილაკს ზემოთ, ან გამოიყენე ელ. ფოსტა · Google sign-in doesn't work here. Use the yellow button above, or email below",
           }}
         />
       )}

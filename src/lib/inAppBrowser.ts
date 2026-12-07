@@ -7,8 +7,11 @@ export function isInAppBrowser(ua: string): boolean {
   return /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);
 }
 
-/** A link that asks the phone to open `path` in its real browser. */
-export function externalBrowserLink(ua: string, host: string, path: string): { href: string; browser: string } {
-  if (/iPhone|iPad|iPod/.test(ua)) return { href: `x-safari-https://${host}${path}`, browser: "Safari" };
-  return { href: `intent://${host}${path}#Intent;scheme=https;package=com.android.chrome;end`, browser: "Chrome" };
+/**
+ * A link that opens `path` in Chrome on Android. Null on iPhone: Instagram there
+ * ignores x-safari-https links (tried on a real phone), so people copy the link instead.
+ */
+export function chromeLink(ua: string, host: string, path: string): string | null {
+  if (/iPhone|iPad|iPod/.test(ua)) return null;
+  return `intent://${host}${path}#Intent;scheme=https;package=com.android.chrome;end`;
 }
