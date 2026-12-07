@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { clockOffsetMs, matchApi, type Match } from "@/lib/match";
+import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
 import { makeGhost, type Ghost } from "@/lib/ghost";
 
 export type QueueState = "idle" | "searching" | "matched" | "error";
@@ -33,6 +34,7 @@ export function useMatch() {
   const queueRef = useRef<QueueState>("idle");
   /** Swapping to a made-up opponent: stop asking for real ones. */
   const leavingRef = useRef(false);
+  const ghostBattle = useRef<Promise<string | null> | null>(null);
   const reportState = useRef<{ inflight: boolean; want: number; sent: number }>({ inflight: false, want: 0, sent: 0 });
 
   const setQueueBoth = (q: QueueState) => {
@@ -167,6 +169,7 @@ export function useMatch() {
       }
       if (queueRef.current !== "searching") return; // Cancelled while we asked.
       const g = makeGhost(myRegion);
+      ghostBattle.current = startBattle();
       setOffsetMs(0);
       setGhost(g);
       setMatch(g.match);
@@ -212,7 +215,7 @@ export function useMatch() {
   );
 
   const finish = useCallback(
-    async (reps: number): Promise<Match | null> => {
+    async (reps: number, repMs: number[]): Promise<SaveResult> => {
       if (ghost) {
         const theirs = ghost.repAtMs.length;
         const over: Match = {
@@ -226,29 +229,20 @@ export function useMatch() {
         };
         setMatch(over);
         // Only the player's own push-ups are saved.
-        try {
-          const { error: saveError } = await supabase.rpc("submit_session", {
-            p_reps: reps,
-            p_duration_s: ghost.match.duration_s,
-            p_client_meta: { source: "web", opponent: "ghost" },
-          });
-          return saveError ? null : over;
-        } catch {
-          return null;
-        }
+        return finishBattle(ghostBattle.current, reps, repMs, "ghost");
       }
       const id = matchIdRef.current;
-      if (!id) return null;
+      if (!id) return "error";
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          const { match: m } = await matchApi.finish(supabase, id, reps);
+          const { match: m } = await matchApi.finish(supabase, id, reps, repMs);
           apply(m);
-          return m;
+          return m.counted === false ? "uncounted" : "saved";
         } catch {
           await new Promise((r) => setTimeout(r, 800));
         }
       }
-      return null;
+      return "error";
     },
     [apply, ghost, supabase]
   );

@@ -16,6 +16,7 @@ import DepthMeter from "@/components/DepthMeter";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import { isInAppBrowser } from "@/lib/inAppBrowser";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
+import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
 import { useMatch } from "@/components/useMatch";
 import { meOf, opponentOf } from "@/lib/match";
 import { REGIONS } from "@/lib/regions";
@@ -111,6 +112,9 @@ export default function PoseCounter({
   const startFlowRef = useRef<() => void>(() => {});
   const postureOkRef = useRef(false);
   const finishingRef = useRef(false);
+  /** When each push-up was counted, in ms after the battle started. The server checks these. */
+  const repTimesRef = useRef<number[]>([]);
+  const battleRef = useRef<Promise<string | null> | null>(null);
 
   // No bot picked = a real match against a player from another region.
   const matchMode = !botDifficulty;
@@ -132,9 +136,7 @@ export default function PoseCounter({
   const [reportStatus, setReportStatus] = useState<"idle" | "sending" | "sent" | "error">(
     "idle"
   );
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">(
-    "idle"
-  );
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | SaveResult>("idle");
   const [searchSecs, setSearchSecs] = useState(0);
 
   // How long we've been in the queue, for the searching screen.
@@ -261,15 +263,17 @@ export default function PoseCounter({
         postureOkRef.current = armsVisible && inPushUpPosture;
         if (armsVisible && inPushUpPosture && repFrame) {
           setDebugAngle(elbowSmoothRef.current.push(elbowAngleDeg));
+          const now = performance.now();
           const {
             reps: newReps,
             repJustCounted,
             depth: newDepth,
             state: newRepPhase,
-          } = repCounterRef.current.update(repFrame, performance.now());
+          } = repCounterRef.current.update(repFrame, now);
           setDepth(newDepth);
           setRepPhase(newRepPhase);
           if (repJustCounted) {
+            repTimesRef.current.push(Math.round(now - startTimeRef.current));
             setReps(newReps);
             setRepFlash((n) => n + 1);
           }
@@ -314,6 +318,7 @@ export default function PoseCounter({
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
     elbowSmoothRef.current.reset();
+    repTimesRef.current = [];
     setReps(0);
     setBotReps(0);
     setDepth(0);
@@ -404,6 +409,7 @@ export default function PoseCounter({
   }, [phase, botDifficulty]);
 
   function startCountdown() {
+    battleRef.current = startBattle();
     setCountdown(3);
     setPhase("countdown");
   }
@@ -413,47 +419,18 @@ export default function PoseCounter({
     finishingRef.current = true;
     stopCamera();
     setPhase("finished");
-    setSaveStatus("saving");
-
-    const finishedReps = reps;
-    const finishedDuration = Math.max(elapsedS, 5);
-    if (matchMode) {
-      // finish_match records the score and saves it to the region leaderboard.
-      const m = await mm.finish(finishedReps);
-      setSaveStatus(m ? "saved" : "error");
-      return;
-    }
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("submit_session", {
-        p_reps: finishedReps,
-        p_duration_s: finishedDuration,
-        p_client_meta: { source: "web" },
-      });
-      setSaveStatus(error ? "error" : "saved");
-    } catch {
-      setSaveStatus("error");
-    }
+    await saveScore();
   }
 
-  async function retrySave() {
+  async function saveScore() {
     setSaveStatus("saving");
-    if (matchMode) {
-      const m = await mm.finish(reps);
-      setSaveStatus(m ? "saved" : "error");
-      return;
-    }
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("submit_session", {
-        p_reps: reps,
-        p_duration_s: Math.max(elapsedS, 5),
-        p_client_meta: { source: "web" },
-      });
-      setSaveStatus(error ? "error" : "saved");
-    } catch {
-      setSaveStatus("error");
-    }
+    const repMs = repTimesRef.current.slice(0, reps);
+    // A match (or its made-up stand-in) saves itself; a bot battle is saved here.
+    setSaveStatus(
+      botDifficulty
+        ? await finishBattle(battleRef.current, reps, repMs, botDifficulty)
+        : await mm.finish(reps, repMs)
+    );
   }
 
   async function reportIssue() {
@@ -846,10 +823,13 @@ export default function PoseCounter({
             {saveStatus === "saved" && (
               <p className="text-xs font-semibold text-success">✓ დაემატა რეიტინგში / Added to the leaderboard</p>
             )}
+            {saveStatus === "uncounted" && (
+              <p className="text-xs text-gold">ეს შედეგი რეიტინგში არ ჩაითვალა / Not counted on the leaderboard</p>
+            )}
             {saveStatus === "error" && (
               <p className="text-xs text-[#ff7b80]">
                 ვერ შეინახა / Couldn&apos;t save ·{" "}
-                <button onClick={retrySave} className="font-bold underline">
+                <button onClick={saveScore} className="font-bold underline">
                   სცადე ისევ
                 </button>
               </p>

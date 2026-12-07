@@ -21,6 +21,8 @@ export type Match = {
   server_now: string;
   side: "a" | "b";
   duration_s: number;
+  /** Only from finish_match: false if the server's checks kept the score off the leaderboard. */
+  counted?: boolean;
 };
 
 export function opponentOf(m: Match) {
@@ -53,7 +55,8 @@ export const matchApi = {
   find: (s: SupabaseClient) => rpc(s, "find_match"),
   get: (s: SupabaseClient, id: string) => rpc(s, "get_match", { p_match: id }),
   report: (s: SupabaseClient, id: string, reps: number) => rpc(s, "report_match_reps", { p_match: id, p_reps: reps }),
-  finish: (s: SupabaseClient, id: string, reps: number) => rpc(s, "finish_match", { p_match: id, p_reps: reps }),
+  finish: (s: SupabaseClient, id: string, reps: number, repMs: number[]) =>
+    rpc(s, "finish_match", { p_match: id, p_reps: reps, p_rep_ms: repMs }),
   cancel: async (s: SupabaseClient) => {
     await s.rpc("cancel_queue");
   },
