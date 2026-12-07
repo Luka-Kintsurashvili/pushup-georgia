@@ -1,8 +1,22 @@
+import type { Metadata } from "next";
 import { REGIONS } from "@/lib/regions";
+import { SITE_URL } from "@/lib/site";
 import { GEORGIA_MAP_PATHS, GEORGIA_MAP_VIEWBOX } from "@/lib/georgiaMap";
 import { BoltIcon, PhoneStandIcon, TrophyIcon } from "@/components/icons";
 import { BrandLockup, MapCredit } from "@/components/Brand";
 import OpenInBrowser from "@/components/OpenInBrowser";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+/** Tells Google the site's name and the other ways people write it. */
+const SITE_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "aizide.ge",
+  alternateName: ["აიზიდე", "aizidege", "aizide"],
+  url: `${SITE_URL}/`,
+  inLanguage: "ka",
+});
 
 function MapArt() {
   const shapes = Object.entries(GEORGIA_MAP_PATHS);
@@ -47,6 +61,7 @@ const STEPS = [
 export default function Home() {
   return (
     <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />
       <header className="flex items-center justify-between">
         <BrandLockup size={28} textClass="text-lg" />
         <a href="/login" className="text-sm font-semibold text-muted transition hover:text-foreground">
@@ -109,6 +124,17 @@ export default function Home() {
           </li>
         ))}
       </ol>
+
+      <section className="mt-8 text-center">
+        <h2 className="text-base font-extrabold">რა არის აიზიდე?</h2>
+        <p className="mt-2 text-balance text-sm text-muted">
+          აიზიდე, იგივე aizide.ge ან aizidege, არის ქართული თამაში, სადაც რეგიონები ერთმანეთს აჯიმანიაში ეჯიბრებიან. კამერა
+          ითვლის და ყოველი აჯიმანია შენი რეგიონის ქულაა.
+        </p>
+        <p lang="en" className="mt-2 text-balance text-xs text-muted">
+          Aizide is a push-up game where the regions of Georgia compete against each other.
+        </p>
+      </section>
       <MapCredit className="mt-8" />
       <a href="/privacy" className="mt-2 text-center text-[11px] text-muted underline">
         კონფიდენციალურობა / Privacy

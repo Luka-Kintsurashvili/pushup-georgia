@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import AuthShell from "@/components/AuthShell";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import { LoginForm } from "@/components/AuthForms";
+
+export const metadata: Metadata = {
+  title: "შესვლა",
+  description: "შედი აიზიდეში და გააგრძელე ბრძოლა შენი რეგიონისთვის.",
+  alternates: { canonical: "/login" },
+};
 
 export default function LoginPage() {
   return (

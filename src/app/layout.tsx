@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Georgian } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -20,8 +21,13 @@ const notoGeorgian = Noto_Sans_Georgian({
 });
 
 export const metadata: Metadata = {
-  title: "aizide.ge · რეგიონი vs რეგიონი",
-  description: "Georgia region vs region push-up battles",
+  metadataBase: new URL(SITE_URL),
+  applicationName: "aizide.ge",
+  title: { default: "აიზიდე · aizide.ge · რეგიონი vs რეგიონი", template: "%s · აიზიდე · aizide.ge" },
+  description:
+    "აიზიდე (aizide.ge, aizidege): გააკეთე აჯიმანია, კამერა დაითვლის და ქულა შენს რეგიონს მიემატება. იბრძოლე შენი რეგიონისთვის!",
+  openGraph: { type: "website", siteName: "aizide.ge", locale: "ka_GE" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import LeaderboardTabs from "@/components/LeaderboardTabs";
 import { BottomNav, TopBar } from "@/components/AppNav";
 import { MapCredit } from "@/components/Brand";
 import type { RegionKey } from "@/lib/regions";
+
+export const metadata: Metadata = {
+  title: "რეგიონების რეიტინგი",
+  description: "რომელი რეგიონია პირველი აჯიმანიაში? ნახე დღევანდელი, კვირის და საერთო რეიტინგი.",
+  alternates: { canonical: "/leaderboard" },
+};
 
 export const instant = false;
 

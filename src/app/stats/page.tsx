@@ -6,7 +6,7 @@ import { BottomNav, TopBar } from "@/components/AppNav";
 import DailyBars from "@/components/DailyBars";
 
 export const instant = false;
-export const metadata: Metadata = { title: "ჩემი სტატისტიკა · aizide.ge" };
+export const metadata: Metadata = { title: "ჩემი სტატისტიკა" };
 
 const regionKa = (key: string | null) => REGIONS.find((r) => r.key === key)?.ka;
 
