@@ -4,7 +4,7 @@ import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
 import OpenInBrowser from "@/components/OpenInBrowser";
-import { BoltIcon, BotIcon, TimerIcon } from "@/components/icons";
+import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 
 export const instant = false;
@@ -23,11 +23,10 @@ export default async function WorkoutHubPage() {
   const myRegion = profile.region as RegionKey;
   const myNames = REGIONS.find((r) => r.key === myRegion);
   const myRank = stats.findIndex((s) => s.region === myRegion) + 1;
-  const myStat = stats.find((s) => s.region === myRegion);
 
   return (
     <>
-      <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-32">
+      <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-32">
         <TopBar />
         {/* The real browser has its own cookies, so signed-in players log in again there. */}
         <OpenInBrowser path="/login" />
@@ -49,41 +48,6 @@ export default async function WorkoutHubPage() {
             </div>
           )}
         </section>
-
-        <a
-          href="/workout/session?start=1"
-          className="group relative overflow-hidden rounded-[1.4rem] bg-gradient-to-br from-[#f0343d] via-accent to-[#8d121b] p-5 shadow-[0_20px_40px_-20px_rgba(229,38,47,0.9)] transition active:scale-[0.98]"
-        >
-          <svg
-            viewBox="0 0 100 100"
-            className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 text-white/10"
-            aria-hidden
-          >
-            <rect x="40" width="20" height="100" fill="currentColor" />
-            <rect y="40" width="100" height="20" fill="currentColor" />
-          </svg>
-          <div className="relative flex items-center justify-between gap-4">
-            <div>
-              <p className="eyebrow !text-white/70">ცოცხალი 1 vs 1</p>
-              <p className="mt-1 text-2xl font-black leading-tight text-white">მოძებნე მოწინააღმდეგე</p>
-              <p className="mt-1 text-sm text-white/80">სხვა რეგიონის მოთამაშე, ერთდროულად, 30 წამი</p>
-            </div>
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-accent shadow-xl transition group-hover:scale-105">
-              <BoltIcon className="h-7 w-7" />
-            </span>
-          </div>
-          <div className="relative mt-4 flex flex-wrap gap-2 text-[11px] font-semibold text-white/85">
-            <span className="flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1">
-              <TimerIcon className="h-3.5 w-3.5" /> 30 წმ
-            </span>
-            <span className="rounded-full bg-black/20 px-2.5 py-1">რეგიონი vs რეგიონი</span>
-            {myStat && myStat.totalReps > 0 && (
-              <span className="rounded-full bg-black/20 px-2.5 py-1">
-                {myNames?.ka} დღეს: {myStat.totalReps}
-              </span>
-            )}
-          </div>
-        </a>
 
         <section className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between px-1">

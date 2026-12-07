@@ -192,47 +192,29 @@ export default function GeorgiaMap({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-            <Stat value={activeStat.totalReps} label="აჯიმანია" sub="reps" accent />
-            <Stat value={activeStat.activePlayers} label="მოთამაშე" sub="players" />
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-accent to-[#ff6a52] transition-[width] duration-500"
+              style={{ width: `${maxValue > 0 ? (activeStat.totalReps / maxValue) * 100 : 0}%` }}
+            />
           </div>
-
-          <div className="mt-4">
-            <div className="mb-1.5 flex justify-between text-[11px] text-muted">
-              <span>ლიდერთან შედარებით / vs leader</span>
-              <span className="tabular">
-                {maxValue > 0 ? Math.round((activeStat.totalReps / maxValue) * 100) : 0}%
-              </span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-white/5">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-accent to-[#ff6a52] transition-[width] duration-500"
-                style={{ width: `${maxValue > 0 ? (activeStat.totalReps / maxValue) * 100 : 0}%` }}
-              />
-            </div>
+          <div className="tabular mt-2 flex items-baseline justify-between text-xs text-muted">
+            <span>
+              <span className="text-base font-extrabold text-foreground">{activeStat.totalReps}</span> აჯიმანია
+            </span>
+            <span>
+              <span className="text-base font-extrabold text-foreground">{activeStat.activePlayers}</span> მოთამაშე
+            </span>
+            <span>
+              {activeStat.totalReps > 0 && activeRank === 0
+                ? "ლიდერია"
+                : activeStat.totalReps === maxValue
+                  ? ""
+                  : `ლიდერამდე ${maxValue - activeStat.totalReps}`}
+            </span>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({
-  value,
-  label,
-  sub,
-  accent,
-}: {
-  value: number | string;
-  label: string;
-  sub: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-black/25 px-2 py-2.5">
-      <div className={"tabular text-xl font-extrabold leading-none " + (accent ? "text-accent" : "")}>{value}</div>
-      <div className="mt-1.5 text-[10px] font-semibold leading-tight">{label}</div>
-      <div className="text-[9px] text-muted">{sub}</div>
     </div>
   );
 }

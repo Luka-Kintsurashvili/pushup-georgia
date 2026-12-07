@@ -230,7 +230,13 @@ export function useMatch() {
           const { error: saveError } = await supabase.rpc("submit_session", {
             p_reps: reps,
             p_duration_s: ghost.match.duration_s,
-            p_client_meta: { source: "web", opponent: "ghost" },
+            p_client_meta: {
+              source: "web",
+              opponent: "ghost",
+              opponent_name: ghost.match.b_name,
+              opponent_region: ghost.match.b_region,
+              opponent_reps: theirs,
+            },
           });
           return saveError ? null : over;
         } catch {
