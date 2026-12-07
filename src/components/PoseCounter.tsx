@@ -29,6 +29,9 @@ const MODEL_URL =
 // detector for the full stretch of a longer set.
 const BATTLE_DURATION_S = 30;
 
+/** With nobody online the search can take forever, so offer a bot after this long. */
+const OFFER_BOT_AFTER_S = 12;
+
 type Phase =
   | "idle"
   | "initializing"
@@ -40,7 +43,23 @@ type Phase =
 
 const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "counting"];
 
+/** Browser camera errors → what the player can do about it. */
+function startErrorMessage(err: unknown): string {
+  const name = err instanceof Error ? err.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return "კამერა დაბლოკილია. ბრაუზერის პარამეტრებში ჩართე კამერა ამ საიტისთვის და სცადე ისევ · Camera is blocked. Allow it for this site in your browser settings";
+  if (name === "NoCameraApiError")
+    return "ეს ბრაუზერი კამერას ვერ ხსნის. გახსენი საიტი Chrome-ში ან Safari-ში · Open this site in Chrome or Safari to use the camera";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "კამერა ვერ მოიძებნა · No camera found";
+  if (name === "NotReadableError" || name === "AbortError")
+    return "კამერას სხვა აპი იყენებს. დახურე ის და სცადე ისევ · Another app is using the camera";
+  return "ვერ ჩაიტვირთა. შეამოწმე ინტერნეტი და სცადე ისევ · Couldn't load. Check your connection and try again";
+}
+
 async function getFrontCameraStream(): Promise<MediaStream> {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw Object.assign(new Error("Camera API unavailable"), { name: "NoCameraApiError" });
+  }
   // Front-facing only: simple and reliably honored across browsers,
   // unlike "environment" which some mobile browsers silently ignore.
   // No forced resolution, so the device picks its natural, wider frame
@@ -50,7 +69,9 @@ async function getFrontCameraStream(): Promise<MediaStream> {
       video: { facingMode: { ideal: "user" }, width: { ideal: 1280 } },
       audio: false,
     });
-  } catch {
+  } catch (err) {
+    // Asking again after a refusal would only show the player a second prompt.
+    if (err instanceof Error && err.name === "NotAllowedError") throw err;
     return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
   }
 }
@@ -132,6 +153,7 @@ export default function PoseCounter({
     setErrorMessage("");
     setBodyVisible(false);
     setSaveStatus("idle");
+    setSearchSecs(0);
     setPhase("initializing");
     try {
       if (!landmarkerRef.current) {
@@ -164,9 +186,9 @@ export default function PoseCounter({
       if (matchMode) mm.search();
     } catch (err) {
       if (!mountedRef.current) return;
-      setErrorMessage(
-        err instanceof Error ? err.message : "კამერასთან დაკავშირება ვერ მოხერხდა"
-      );
+      console.error("Could not start the battle:", err);
+      stopCamera();
+      setErrorMessage(startErrorMessage(err));
       setPhase("error");
     }
   }
@@ -441,6 +463,14 @@ export default function PoseCounter({
     await mm.cancel();
   }
 
+  /** Leave the queue first, so nobody gets matched with a player who is gone. */
+  async function playBot(difficulty: BotDifficulty) {
+    await cancelSearch();
+    // A full load, like the bot links on /workout, so the camera and counter start clean.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/workout/session?start=1&bot=${difficulty}`);
+  }
+
   const cameraActive = CAMERA_ON_PHASES.includes(phase);
   const searching = matchMode && mm.queue === "searching";
   const rivalReps = botDifficulty ? botReps : opp ? opp.reps : null;
@@ -490,6 +520,19 @@ export default function PoseCounter({
                 <p className="tabular font-mono text-2xl font-bold text-white/80">
                   {Math.floor(searchSecs / 60)}:{String(searchSecs % 60).padStart(2, "0")}
                 </p>
+                {searchSecs >= OFFER_BOT_AFTER_S && (
+                  <div className="rise-in w-full">
+                    <p className="text-sm font-bold">ჯერ არავინაა. ებრძოლე ბოტს!</p>
+                    <p className="text-[11px] text-muted">ქულა მაინც შენს რეგიონს ემატება · Still counts for your region</p>
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {(Object.keys(BOT_DIFFICULTIES) as BotDifficulty[]).map((key) => (
+                        <button key={key} onClick={() => playBot(key)} className="btn btn-primary px-2 py-2.5 text-sm">
+                          {BOT_DIFFICULTIES[key].ka}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {mm.error && (
                   <p className="text-[11px] text-[#ff7b80]">კავშირის პრობლემა, ვცდილობთ ისევ… · Connection issue, retrying</p>
                 )}
@@ -652,7 +695,7 @@ export default function PoseCounter({
 
       {phase === "initializing" && (
         <p className="text-center text-sm text-muted">
-          იტვირთება კამერა და მოდელი… / Loading camera &amp; model…
+          იტვირთება… თუ ტელეფონი კამერას გკითხავს, დააჭირე „დაშვებას“ · Tap Allow if asked for the camera
         </p>
       )}
 
