@@ -86,7 +86,11 @@ export class RepCounter {
       }
     } else {
       this.bottomY = Math.max(this.bottomY, y);
-      if (this.bottomY - y >= RETURN_FRACTION * (this.bottomY - this.topY)) {
+      // Never ask for a bigger rise than the drop that starts a rep. A player who
+      // gets down into position after the clock starts has a "top" from before
+      // the plank, too high to return to, and used to be stuck here for good.
+      const rise = Math.min(RETURN_FRACTION * (this.bottomY - this.topY), DOWN_DROP_RATIO * this.topScale);
+      if (this.bottomY - y >= rise) {
         this.state = "up";
         if (nowMs - this.lastRepTime >= MIN_REP_INTERVAL_MS) {
           this.reps += 1;
