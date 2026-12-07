@@ -72,7 +72,7 @@ export default async function WorkoutHubPage() {
               <BoltIcon className="h-7 w-7" />
             </span>
           </div>
-          <div className="relative mt-4 flex gap-2 text-[11px] font-semibold text-white/85">
+          <div className="relative mt-4 flex flex-wrap gap-2 text-[11px] font-semibold text-white/85">
             <span className="flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1">
               <TimerIcon className="h-3.5 w-3.5" /> 30 წმ
             </span>
