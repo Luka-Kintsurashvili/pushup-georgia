@@ -3,6 +3,7 @@ import { REGIONS, regionLabel } from "@/lib/regions";
 import { ArrowLeftIcon, TrophyIcon } from "@/components/icons";
 import PoseCounter from "@/components/PoseCounter";
 import { isBotDifficulty } from "@/lib/bot";
+import { isTester } from "@/lib/testers";
 
 export const instant = false;
 
@@ -11,7 +12,7 @@ export default async function WorkoutSessionPage({
 }: {
   searchParams: Promise<{ start?: string; bot?: string }>;
 }) {
-  const { profile } = await requireProfile();
+  const { profile, userId } = await requireProfile();
   const { start, bot } = await searchParams;
   const botDifficulty = isBotDifficulty(bot) ? bot : null;
   const regionShortLabel = REGIONS.find((r) => r.key === profile.region)?.ka ?? profile.region;
@@ -44,6 +45,7 @@ export default async function WorkoutSessionPage({
           regionLabel={regionLabel(profile.region)}
           autoStart={start === "1"}
           botDifficulty={botDifficulty}
+          checkForm={isTester(userId)}
         />
       </div>
     </main>

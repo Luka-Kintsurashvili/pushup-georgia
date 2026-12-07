@@ -19,5 +19,5 @@ export async function requireProfile() {
     redirect("/welcome");
   }
 
-  return { supabase, profile: profile! };
+  return { supabase, profile: profile!, userId: userData.user.id };
 }

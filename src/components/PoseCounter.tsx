@@ -9,6 +9,7 @@ import {
 } from "@mediapipe/tasks-vision";
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
+import { FormCheck, type FormVerdict } from "@/lib/pose/formCheck";
 import { createClient } from "@/lib/supabase/client";
 import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import OpponentStage from "@/components/DuelStage";
@@ -49,6 +50,12 @@ type Phase =
   | "counting"
   | "finished"
   | "error";
+
+/** Why a push-up was refused (only shown while the form check is being tested). */
+const FORM_PROBLEMS = {
+  straight_arms: "არ ჩაითვალა: ხელები მოხარე და გაშალე · Not counted: bend and straighten your arms",
+  standing: "არ ჩაითვალა: დგახარ · Not counted: you're standing",
+};
 
 const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "counting"];
 
@@ -92,11 +99,14 @@ export default function PoseCounter({
   regionLabel,
   autoStart = false,
   botDifficulty = null,
+  checkForm = false,
 }: {
   region: string;
   regionLabel: string;
   autoStart?: boolean;
   botDifficulty?: BotDifficulty | null;
+  /** Also refuse push-ups with straight arms or standing up. Testers only for now. */
+  checkForm?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -105,6 +115,7 @@ export default function PoseCounter({
   const rafRef = useRef<number | null>(null);
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
+  const formCheckRef = useRef(new FormCheck());
   const elbowSmoothRef = useRef(new RollingAverage(3));
   const startTimeRef = useRef<number>(0);
   const mountedRef = useRef(true);
@@ -133,6 +144,8 @@ export default function PoseCounter({
   const [depth, setDepth] = useState(0);
   const [repPhase, setRepPhase] = useState<"up" | "down">("up");
   const [repFlash, setRepFlash] = useState(0);
+  const [refused, setRefused] = useState(0);
+  const [lastVerdict, setLastVerdict] = useState<FormVerdict | null>(null);
   const [reportStatus, setReportStatus] = useState<"idle" | "sending" | "sent" | "error">(
     "idle"
   );
@@ -264,8 +277,8 @@ export default function PoseCounter({
         if (armsVisible && inPushUpPosture && repFrame) {
           setDebugAngle(elbowSmoothRef.current.push(elbowAngleDeg));
           const now = performance.now();
+          formCheckRef.current.update(landmarks, video.videoWidth / video.videoHeight, now);
           const {
-            reps: newReps,
             repJustCounted,
             depth: newDepth,
             state: newRepPhase,
@@ -273,19 +286,27 @@ export default function PoseCounter({
           setDepth(newDepth);
           setRepPhase(newRepPhase);
           if (repJustCounted) {
-            repTimesRef.current.push(Math.round(now - startTimeRef.current));
-            setReps(newReps);
-            setRepFlash((n) => n + 1);
+            const verdict = formCheckRef.current.judge();
+            if (checkForm) setLastVerdict(verdict);
+            if (checkForm && verdict.problem) {
+              setRefused((n) => n + 1);
+            } else {
+              repTimesRef.current.push(Math.round(now - startTimeRef.current));
+              setReps(repTimesRef.current.length);
+              setRepFlash((n) => n + 1);
+            }
           }
           setHint("");
         } else if (!armsVisible) {
           repCounterRef.current.interrupt();
+          formCheckRef.current.reset();
           setDebugAngle(null);
           setDepth(0);
           setRepPhase("up");
           setHint("ვერ ვხედავ ხელებს · Can't see your arms");
         } else {
           repCounterRef.current.interrupt();
+          formCheckRef.current.reset();
           setDebugAngle(null);
           setDepth(0);
           setRepPhase("up");
@@ -296,10 +317,11 @@ export default function PoseCounter({
       setBodyVisible(false);
     } else if (phase === "counting") {
       repCounterRef.current.interrupt();
+      formCheckRef.current.reset();
     }
 
     rafRef.current = requestAnimationFrame(() => detectLoopRef.current());
-  }, [phase]);
+  }, [phase, checkForm]);
 
   useEffect(() => {
     detectLoopRef.current = detectLoop;
@@ -317,9 +339,12 @@ export default function PoseCounter({
   /** Reset everything and start the 30s clock. `startedAtMs` (local clock) aligns both phones in a match. */
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
+    formCheckRef.current.reset();
     elbowSmoothRef.current.reset();
     repTimesRef.current = [];
     setReps(0);
+    setRefused(0);
+    setLastVerdict(null);
     setBotReps(0);
     setDepth(0);
     setElapsedS(0);
@@ -644,6 +669,19 @@ export default function PoseCounter({
                 +1
               </span>
             )}
+            {checkForm && phase === "counting" && (
+              <span className="tabular absolute left-2 top-9 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-bold leading-tight">
+                ტესტი · არ ჩაითვალა: {refused}
+                {lastVerdict && (
+                  <span className="block font-medium text-muted">ბოლო იდაყვი · Last elbow {Math.round(lastVerdict.lowestElbowDeg)}°</span>
+                )}
+              </span>
+            )}
+            {lastVerdict?.problem && !hint && phase === "counting" && (
+              <div className="absolute bottom-2 left-1/2 max-w-[70%] -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-center text-[11px] font-bold leading-tight text-white">
+                {FORM_PROBLEMS[lastVerdict.problem]}
+              </div>
+            )}
             {hint && phase === "counting" && (
               <div className="absolute bottom-2 left-1/2 max-w-[70%] -translate-x-1/2 rounded-full bg-gold/95 px-3 py-1 text-center text-[11px] font-bold leading-tight text-black">
                 {hint}
@@ -763,6 +801,11 @@ export default function PoseCounter({
           <p className="relative text-sm text-muted">
             აჯიმანია · push-ups · {elapsedS} წმ
           </p>
+          {checkForm && (
+            <p className="relative text-xs text-gold">
+              ტესტი: არ ჩაითვალა {refused} · Test: {refused} refused
+            </p>
+          )}
 
           {botDifficulty && (
             <div
