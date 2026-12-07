@@ -45,7 +45,7 @@ export default async function WorkoutSessionPage({
           regionLabel={regionLabel(profile.region)}
           autoStart={start === "1"}
           botDifficulty={botDifficulty}
-          checkForm={isTester(userId)}
+          checkBody={isTester(userId)}
         />
       </div>
     </main>

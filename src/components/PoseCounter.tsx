@@ -9,7 +9,7 @@ import {
 } from "@mediapipe/tasks-vision";
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
-import { FormCheck, type FormVerdict } from "@/lib/pose/formCheck";
+import { BODY_GAP_MS, feetInPicture, LegCheck, readBody, type BodyProblem, type BodyVerdict } from "@/lib/pose/bodyCheck";
 import { createClient } from "@/lib/supabase/client";
 import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import OpponentStage from "@/components/DuelStage";
@@ -51,10 +51,18 @@ type Phase =
   | "finished"
   | "error";
 
-/** Why a push-up was refused (only shown while the form check is being tested). */
-const FORM_PROBLEMS = {
-  straight_arms: "არ ჩაითვალა: ხელები მოხარე და გაშალე · Not counted: bend and straighten your arms",
+/** Why a push-up was refused (only shown while the body check is being tested). */
+const BODY_PROBLEMS: Record<BodyProblem, string> = {
+  legs_hidden: "არ ჩაითვალა: ფეხები არ ჩანს · Not counted: can't see your feet",
+  knees: "არ ჩაითვალა: მუხლებზე დგახარ · Not counted: you're on your knees",
   standing: "არ ჩაითვალა: დგახარ · Not counted: you're standing",
+  phone_moved: "არ ჩაითვალა: ტელეფონი მოძრაობს · Not counted: the phone is moving",
+};
+/** Why nothing can be counted right now. */
+const BODY_HINTS = {
+  not_visible: "მხრები არ ჩანს · Can't see your shoulders",
+  not_facing: "თავი კამერისკენ · Point your head at the camera",
+  upright: "დადექი push-up პოზაში · Get into push-up position",
 };
 
 const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "counting"];
@@ -99,14 +107,14 @@ export default function PoseCounter({
   regionLabel,
   autoStart = false,
   botDifficulty = null,
-  checkForm = false,
+  checkBody = false,
 }: {
   region: string;
   regionLabel: string;
   autoStart?: boolean;
   botDifficulty?: BotDifficulty | null;
-  /** Also refuse push-ups with straight arms or standing up. Testers only for now. */
-  checkForm?: boolean;
+  /** Count by shoulders and legs instead of hands, and refuse knees, standing and a moving phone. Testers only for now. */
+  checkBody?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -115,7 +123,9 @@ export default function PoseCounter({
   const rafRef = useRef<number | null>(null);
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
-  const formCheckRef = useRef(new FormCheck());
+  const legCheckRef = useRef(new LegCheck());
+  /** Last frame where the body was readable, so a blurry frame or two doesn't throw a push-up away. */
+  const lastBodyMsRef = useRef(-Infinity);
   const elbowSmoothRef = useRef(new RollingAverage(3));
   const startTimeRef = useRef<number>(0);
   const mountedRef = useRef(true);
@@ -145,7 +155,7 @@ export default function PoseCounter({
   const [repPhase, setRepPhase] = useState<"up" | "down">("up");
   const [repFlash, setRepFlash] = useState(0);
   const [refused, setRefused] = useState(0);
-  const [lastVerdict, setLastVerdict] = useState<FormVerdict | null>(null);
+  const [lastVerdict, setLastVerdict] = useState<BodyVerdict | null>(null);
   const [reportStatus, setReportStatus] = useState<"idle" | "sending" | "sent" | "error">(
     "idle"
   );
@@ -267,7 +277,44 @@ export default function PoseCounter({
       ctx.restore();
     }
 
-    if (landmarks) {
+    if (landmarks && checkBody) {
+      const aspect = video.videoWidth / video.videoHeight;
+      const { status, repFrame } = readBody(landmarks, aspect);
+      if (phase === "calibration") {
+        setBodyVisible(status !== "not_visible" && feetInPicture(landmarks));
+      } else if (phase === "counting") {
+        const now = performance.now();
+        if (status !== "ok" || !repFrame) {
+          if (now - lastBodyMsRef.current > BODY_GAP_MS) {
+            postureOkRef.current = false;
+            repCounterRef.current.interrupt();
+            legCheckRef.current.reset();
+            setDepth(0);
+            setRepPhase("up");
+            setHint(status === "ok" ? "" : BODY_HINTS[status]);
+          }
+        } else {
+          lastBodyMsRef.current = now;
+          postureOkRef.current = true;
+          legCheckRef.current.update(landmarks, aspect, now);
+          const result = repCounterRef.current.update(repFrame, now);
+          setDepth(result.depth);
+          setRepPhase(result.state);
+          setHint("");
+          if (result.repJustCounted) {
+            const verdict = legCheckRef.current.judge();
+            setLastVerdict(verdict);
+            if (verdict.problem) {
+              setRefused((n) => n + 1);
+            } else {
+              repTimesRef.current.push(Math.round(now - startTimeRef.current));
+              setReps(repTimesRef.current.length);
+              setRepFlash((n) => n + 1);
+            }
+          }
+        }
+      }
+    } else if (landmarks) {
       const { elbowAngleDeg, armsVisible, inPushUpPosture, repFrame } = upperBodyReading(landmarks);
 
       if (phase === "calibration") {
@@ -277,8 +324,8 @@ export default function PoseCounter({
         if (armsVisible && inPushUpPosture && repFrame) {
           setDebugAngle(elbowSmoothRef.current.push(elbowAngleDeg));
           const now = performance.now();
-          formCheckRef.current.update(landmarks, video.videoWidth / video.videoHeight, now);
           const {
+            reps: newReps,
             repJustCounted,
             depth: newDepth,
             state: newRepPhase,
@@ -286,27 +333,19 @@ export default function PoseCounter({
           setDepth(newDepth);
           setRepPhase(newRepPhase);
           if (repJustCounted) {
-            const verdict = formCheckRef.current.judge();
-            if (checkForm) setLastVerdict(verdict);
-            if (checkForm && verdict.problem) {
-              setRefused((n) => n + 1);
-            } else {
-              repTimesRef.current.push(Math.round(now - startTimeRef.current));
-              setReps(repTimesRef.current.length);
-              setRepFlash((n) => n + 1);
-            }
+            repTimesRef.current.push(Math.round(now - startTimeRef.current));
+            setReps(newReps);
+            setRepFlash((n) => n + 1);
           }
           setHint("");
         } else if (!armsVisible) {
           repCounterRef.current.interrupt();
-          formCheckRef.current.reset();
           setDebugAngle(null);
           setDepth(0);
           setRepPhase("up");
           setHint("ვერ ვხედავ ხელებს · Can't see your arms");
         } else {
           repCounterRef.current.interrupt();
-          formCheckRef.current.reset();
           setDebugAngle(null);
           setDepth(0);
           setRepPhase("up");
@@ -315,13 +354,14 @@ export default function PoseCounter({
       }
     } else if (phase === "calibration") {
       setBodyVisible(false);
-    } else if (phase === "counting") {
+    } else if (phase === "counting" && performance.now() - lastBodyMsRef.current > BODY_GAP_MS) {
+      // Without the body check lastBodyMsRef is never set, so this always starts over.
       repCounterRef.current.interrupt();
-      formCheckRef.current.reset();
+      legCheckRef.current.reset();
     }
 
     rafRef.current = requestAnimationFrame(() => detectLoopRef.current());
-  }, [phase, checkForm]);
+  }, [phase, checkBody]);
 
   useEffect(() => {
     detectLoopRef.current = detectLoop;
@@ -339,7 +379,8 @@ export default function PoseCounter({
   /** Reset everything and start the 30s clock. `startedAtMs` (local clock) aligns both phones in a match. */
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
-    formCheckRef.current.reset();
+    legCheckRef.current.reset();
+    lastBodyMsRef.current = -Infinity;
     elbowSmoothRef.current.reset();
     repTimesRef.current = [];
     setReps(0);
@@ -639,17 +680,22 @@ export default function PoseCounter({
           )}
 
           {/* Your camera: a wide strip along the bottom, with the live depth meter. */}
-          <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-accent/30 bg-black shadow-[0_10px_30px_-12px_rgba(229,38,47,0.5)]">
+          <div
+            className={
+              (checkBody ? "h-[46dvh]" : "aspect-video") +
+              " relative w-full shrink-0 overflow-hidden rounded-2xl border border-accent/30 bg-black shadow-[0_10px_30px_-12px_rgba(229,38,47,0.5)]"
+            }
+          >
             <video
               ref={videoRef}
-              className="absolute inset-0 h-full w-full object-cover"
+              className={"absolute inset-0 h-full w-full " + (checkBody ? "object-contain" : "object-cover")}
               style={{ transform: "scaleX(-1)" }}
               playsInline
               muted
             />
             <canvas
               ref={canvasRef}
-              className="absolute inset-0 h-full w-full object-cover"
+              className={"absolute inset-0 h-full w-full " + (checkBody ? "object-contain" : "object-cover")}
               style={{ transform: "scaleX(-1)" }}
             />
             <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-extrabold backdrop-blur-md">
@@ -669,17 +715,17 @@ export default function PoseCounter({
                 +1
               </span>
             )}
-            {checkForm && phase === "counting" && (
+            {checkBody && phase === "counting" && (
               <span className="tabular absolute left-2 top-9 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-bold leading-tight">
                 ტესტი · არ ჩაითვალა: {refused}
                 {lastVerdict && (
-                  <span className="block font-medium text-muted">ბოლო იდაყვი · Last elbow {Math.round(lastVerdict.lowestElbowDeg)}°</span>
+                  <span className="block font-medium text-muted">ფეხი · Leg {lastVerdict.thigh.toFixed(2)}</span>
                 )}
               </span>
             )}
             {lastVerdict?.problem && !hint && phase === "counting" && (
               <div className="absolute bottom-2 left-1/2 max-w-[70%] -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-center text-[11px] font-bold leading-tight text-white">
-                {FORM_PROBLEMS[lastVerdict.problem]}
+                {BODY_PROBLEMS[lastVerdict.problem]}
               </div>
             )}
             {hint && phase === "counting" && (
@@ -762,12 +808,14 @@ export default function PoseCounter({
               }
             >
               <span className={"h-1.5 w-1.5 rounded-full " + (bodyVisible ? "bg-success" : "animate-pulse bg-gold")} />
-              {bodyVisible ? "მზადაა! · Ready" : "ხელები ჯერ არ ჩანს"}
+              {bodyVisible ? "მზადაა! · Ready" : checkBody ? "მხრები და ფეხები ჯერ არ ჩანს" : "ხელები ჯერ არ ჩანს"}
             </div>
             <p className="mt-1 text-[11px] leading-snug text-muted">
               {matchMode
                 ? "დაყენდი სანამ ვეძებთ · Get set up while we search"
-                : "მხრები და ხელები კამერაში უნდა ჩანდეს · Shoulders & hands in frame"}
+                : checkBody
+                  ? "მხრები და ფეხები კამერაში უნდა ჩანდეს · Shoulders & feet in frame"
+                  : "მხრები და ხელები კამერაში უნდა ჩანდეს · Shoulders & hands in frame"}
             </p>
           </div>
           {matchMode ? (
@@ -801,7 +849,7 @@ export default function PoseCounter({
           <p className="relative text-sm text-muted">
             აჯიმანია · push-ups · {elapsedS} წმ
           </p>
-          {checkForm && (
+          {checkBody && (
             <p className="relative text-xs text-gold">
               ტესტი: არ ჩაითვალა {refused} · Test: {refused} refused
             </p>
