@@ -40,7 +40,7 @@ export default function GeorgiaMap({
   });
 
   const leader = stats[0];
-  const maxValue = Math.max(0, ...stats.map((s) => s.repsPerPlayer));
+  const maxValue = Math.max(0, ...stats.map((s) => s.totalReps));
   const active = selected ?? myRegion ?? leader?.region ?? null;
   const activeStat = active ? statOf.get(active) : undefined;
   const activeRank = active ? (rankOf.get(active) ?? 0) : 0;
@@ -82,7 +82,7 @@ export default function GeorgiaMap({
               <path
                 key={key}
                 d={r.d}
-                fill={heat(s?.repsPerPlayer ?? 0, maxValue)}
+                fill={heat(s?.totalReps ?? 0, maxValue)}
                 stroke="#08080c"
                 strokeWidth={1.6}
                 strokeLinejoin="round"
@@ -98,7 +98,7 @@ export default function GeorgiaMap({
           {activeShape && active && (
             <path
               d={activeShape.d}
-              fill={heat(activeStat?.repsPerPlayer ?? 0, maxValue)}
+              fill={heat(activeStat?.totalReps ?? 0, maxValue)}
               stroke="#fff"
               strokeWidth={2.5}
               strokeLinejoin="round"
@@ -110,7 +110,7 @@ export default function GeorgiaMap({
           {entries.map(([key, r]) => {
             const rank = rankOf.get(key) ?? 99;
             const s = statOf.get(key);
-            if (rank > 2 || !s || s.repsPerPlayer <= 0) return null;
+            if (rank > 2 || !s || s.totalReps <= 0) return null;
             return (
               <g key={`${key}-medal`} className="pointer-events-none" transform={`translate(${r.cx} ${r.cy})`}>
                 <circle r={15} fill={MEDALS[rank]} stroke="#08080c" strokeWidth={3} />
@@ -124,7 +124,7 @@ export default function GeorgiaMap({
           {myRegion && (
             <g
               className="pointer-events-none"
-              transform={`translate(${GEORGIA_MAP_PATHS[myRegion].cx} ${GEORGIA_MAP_PATHS[myRegion].cy - ((rankOf.get(myRegion) ?? 99) <= 2 && (statOf.get(myRegion)?.repsPerPlayer ?? 0) > 0 ? 26 : 0)})`}
+              transform={`translate(${GEORGIA_MAP_PATHS[myRegion].cx} ${GEORGIA_MAP_PATHS[myRegion].cy - ((rankOf.get(myRegion) ?? 99) <= 2 && (statOf.get(myRegion)?.totalReps ?? 0) > 0 ? 26 : 0)})`}
             >
               <circle r={7} fill="none" stroke="#fff" strokeWidth={2}>
                 <animate attributeName="r" from="7" to="20" dur="1.8s" repeatCount="indefinite" />
@@ -181,7 +181,7 @@ export default function GeorgiaMap({
               <span
                 className="chip tabular"
                 style={
-                  activeRank <= 2 && activeStat.repsPerPlayer > 0
+                  activeRank <= 2 && activeStat.totalReps > 0
                     ? { background: MEDALS[activeRank], color: "#08080c", borderColor: "transparent" }
                     : undefined
                 }
@@ -192,23 +192,22 @@ export default function GeorgiaMap({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-4 grid grid-cols-2 gap-2 text-center">
             <Stat value={activeStat.totalReps} label="აჯიმანია" sub="reps" accent />
             <Stat value={activeStat.activePlayers} label="მოთამაშე" sub="players" />
-            <Stat value={activeStat.repsPerPlayer.toFixed(1)} label="1 მოთამაშეზე" sub="per player" />
           </div>
 
           <div className="mt-4">
             <div className="mb-1.5 flex justify-between text-[11px] text-muted">
               <span>ლიდერთან შედარებით / vs leader</span>
               <span className="tabular">
-                {maxValue > 0 ? Math.round((activeStat.repsPerPlayer / maxValue) * 100) : 0}%
+                {maxValue > 0 ? Math.round((activeStat.totalReps / maxValue) * 100) : 0}%
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-white/5">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-accent to-[#ff6a52] transition-[width] duration-500"
-                style={{ width: `${maxValue > 0 ? (activeStat.repsPerPlayer / maxValue) * 100 : 0}%` }}
+                style={{ width: `${maxValue > 0 ? (activeStat.totalReps / maxValue) * 100 : 0}%` }}
               />
             </div>
           </div>

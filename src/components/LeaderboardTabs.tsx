@@ -34,7 +34,7 @@ function Podium({ top }: { top: RegionStat[] }) {
           <div key={s.region} className="flex w-1/3 min-w-0 flex-none flex-col items-center gap-1.5">
             <div className="text-center">
               <p className="line-clamp-2 text-[13px] font-extrabold leading-tight">{n.ka}</p>
-              <p className="tabular text-xs text-muted">{s.repsPerPlayer} / მოთ.</p>
+              <p className="tabular text-xs text-muted">{s.totalReps}</p>
             </div>
             <div
               className={`${heights[i]} relative flex w-full items-start justify-center rounded-t-xl pt-2`}
@@ -59,8 +59,8 @@ function Podium({ top }: { top: RegionStat[] }) {
 
 function Row({ stat, rank, maxValue }: { stat: RegionStat; rank: number; maxValue: number }) {
   const n = names(stat.region);
-  const pct = maxValue > 0 ? (stat.repsPerPlayer / maxValue) * 100 : 0;
-  const empty = stat.repsPerPlayer <= 0;
+  const pct = maxValue > 0 ? (stat.totalReps / maxValue) * 100 : 0;
+  const empty = stat.totalReps <= 0;
   return (
     <li className={"flex items-center gap-3 px-4 py-3 " + (empty ? "opacity-55" : "")}>
       <span
@@ -77,8 +77,7 @@ function Row({ stat, rank, maxValue }: { stat: RegionStat; rank: number; maxValu
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-sm font-bold">{n.ka}</span>
           <span className="tabular shrink-0 text-sm font-extrabold">
-            {stat.repsPerPlayer}
-            <span className="ml-1 text-[10px] font-medium text-muted">/ მოთ.</span>
+            {stat.totalReps}
           </span>
         </div>
         {!empty && (
@@ -90,7 +89,7 @@ function Row({ stat, rank, maxValue }: { stat: RegionStat; rank: number; maxValu
           </div>
         )}
         <div className="tabular mt-1 text-[11px] text-muted">
-          {n.en} · {stat.totalReps} reps · {stat.activePlayers} players
+          {n.en} · {stat.activePlayers} მოთამაშე
         </div>
       </div>
     </li>
@@ -110,8 +109,8 @@ export default function LeaderboardTabs({
 }) {
   const [tab, setTab] = useState<Tab>("today");
   const data = tab === "today" ? today : tab === "week" ? week : all;
-  const maxValue = Math.max(...data.map((d) => d.repsPerPlayer), 0);
-  const scored = data.filter((d) => d.repsPerPlayer > 0);
+  const maxValue = Math.max(...data.map((d) => d.totalReps), 0);
+  const scored = data.filter((d) => d.totalReps > 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -153,9 +152,9 @@ export default function LeaderboardTabs({
       </ol>
 
       <p className="text-center text-xs text-muted">
-        რეიტინგი: აჯიმანია ერთ აქტიურ მოთამაშეზე
+        რეიტინგი: რეგიონის ყველა აჯიმანია ერთად
         <br />
-        Ranked by reps per active player
+        Ranked by each region&apos;s total push-ups
       </p>
     </div>
   );
