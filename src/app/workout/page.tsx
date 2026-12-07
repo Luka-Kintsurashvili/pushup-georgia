@@ -16,12 +16,12 @@ const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 export default async function WorkoutHubPage() {
   const { supabase, profile } = await requireProfile();
 
-  const [{ data: todayRows }, { data: mine }] = await Promise.all([
-    supabase.from("region_stats_today").select("*").returns<RegionStatRow[]>(),
+  const [{ data: allRows }, { data: mine }] = await Promise.all([
+    supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
     supabase.rpc("my_stats"),
   ]);
 
-  const stats = mergeRegionStats(todayRows ?? null);
+  const stats = mergeRegionStats(allRows ?? null);
   const myRegion = profile.region as RegionKey;
   const myNames = REGIONS.find((r) => r.key === myRegion);
   const myRank = stats.findIndex((s) => s.region === myRegion) + 1;
@@ -46,15 +46,15 @@ export default async function WorkoutHubPage() {
           {myRank > 0 && (
             <div className="text-right">
               <p className="tabular text-2xl font-black leading-none">#{myRank}</p>
-              <p className="text-[10px] text-muted">დღეს / today</p>
+              <p className="text-[10px] text-muted">სულ / overall</p>
             </div>
           )}
         </section>
 
         <section className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between px-1">
-            <h2 className="text-base font-extrabold">საქართველო დღეს</h2>
-            <span className="eyebrow">Georgia today</span>
+            <h2 className="text-base font-extrabold">საერთო რეიტინგი</h2>
+            <span className="eyebrow">Overall ranking</span>
           </div>
           <GeorgiaMap stats={stats} myRegion={myRegion} />
         </section>
