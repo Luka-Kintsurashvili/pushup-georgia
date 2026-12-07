@@ -40,6 +40,7 @@ export default async function WorkoutSessionPage({
       </header>
       <div className="min-h-0 flex-1">
         <PoseCounter
+          region={profile.region}
           regionLabel={regionLabel(profile.region)}
           autoStart={start === "1"}
           botDifficulty={botDifficulty}

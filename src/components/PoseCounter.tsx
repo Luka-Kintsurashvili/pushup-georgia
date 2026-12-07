@@ -37,6 +37,8 @@ const botIntervalMs = (d: BotDifficulty) => (BATTLE_DURATION_S * 1000 - BOT_WARM
 
 /** With nobody online the search can take forever, so offer a bot after this long. */
 const OFFER_BOT_AFTER_S = 12;
+/** Still nobody, and no bot picked: fight a made-up opponent. */
+const GHOST_AFTER_S = 25;
 
 type Phase =
   | "idle"
@@ -85,10 +87,12 @@ async function getFrontCameraStream(): Promise<MediaStream> {
 }
 
 export default function PoseCounter({
+  region,
   regionLabel,
   autoStart = false,
   botDifficulty = null,
 }: {
+  region: string;
   regionLabel: string;
   autoStart?: boolean;
   botDifficulty?: BotDifficulty | null;
@@ -140,6 +144,13 @@ export default function PoseCounter({
     const t = setInterval(() => setSearchSecs(Math.floor((Date.now() - started) / 1000)), 500);
     return () => clearInterval(t);
   }, [mm.queue, mm.searchStartedAt]);
+
+  // Nobody showed up: start a battle against a made-up opponent.
+  const playGhost = mm.playGhost;
+  const waitingId = mm.match?.id ?? null;
+  useEffect(() => {
+    if (phase === "calibration" && mm.queue === "searching" && searchSecs >= GHOST_AFTER_S) playGhost(region, waitingId);
+  }, [phase, mm.queue, searchSecs, playGhost, region, waitingId]);
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -506,7 +517,13 @@ export default function PoseCounter({
             <OpponentStage
               phase={phase === "counting" ? "fighting" : "waiting"}
               repTrigger={rivalReps ?? 0}
-              repIntervalMs={botDifficulty ? botIntervalMs(botDifficulty) : undefined}
+              repIntervalMs={
+                botDifficulty
+                  ? botIntervalMs(botDifficulty)
+                  : mm.ghost
+                    ? (BATTLE_DURATION_S * 1000) / mm.ghost.repAtMs.length
+                    : undefined
+              }
               label={
                 botDifficulty
                   ? { ka: `ბოტი · ${BOT_DIFFICULTIES[botDifficulty].ka}`, en: `Bot · ${BOT_DIFFICULTIES[botDifficulty].en}` }
