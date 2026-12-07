@@ -132,7 +132,10 @@ end;
 $$;
 
 -- Close it and save the score. Calling it again (a retry) returns the same result without saving twice.
-create or replace function public.finish_battle(p_battle uuid, p_reps int, p_rep_ms int[], p_opponent text)
+create or replace function public.finish_battle(
+  p_battle uuid, p_reps int, p_rep_ms int[],
+  p_opponent text, p_opponent_reps int, p_opponent_name text, p_opponent_region text
+)
 returns jsonb
 language plpgsql
 security definer
@@ -152,7 +155,13 @@ begin
   else
     s := public.save_battle_score(
       uid, p_reps, p_rep_ms, b.started_at,
-      jsonb_build_object('source', 'bot', 'opponent', left(p_opponent, 20))
+      jsonb_build_object(
+        'source', 'bot',
+        'opponent', left(p_opponent, 20),
+        'opponent_reps', p_opponent_reps,
+        'opponent_name', left(p_opponent_name, 40),
+        'opponent_region', left(p_opponent_region, 40)
+      )
     );
     update public.battles set finished_at = now(), session_id = s.id where id = b.id;
   end if;
@@ -213,8 +222,8 @@ $$;
 
 revoke all on function public.save_battle_score(uuid, int, int[], timestamptz, jsonb) from public, anon, authenticated;
 revoke all on function public.start_battle() from public, anon;
-revoke all on function public.finish_battle(uuid, int, int[], text) from public, anon;
+revoke all on function public.finish_battle(uuid, int, int[], text, int, text, text) from public, anon;
 revoke all on function public.finish_match(uuid, int, int[]) from public, anon;
 grant execute on function public.start_battle() to authenticated;
-grant execute on function public.finish_battle(uuid, int, int[], text) to authenticated;
+grant execute on function public.finish_battle(uuid, int, int[], text, int, text, text) to authenticated;
 grant execute on function public.finish_match(uuid, int, int[]) to authenticated;

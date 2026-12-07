@@ -26,7 +26,7 @@ export async function finishBattle(
   battle: Promise<string | null> | null,
   reps: number,
   repMs: number[],
-  opponent: string
+  opponent: { kind: string; reps: number; name?: string | null; region?: string | null }
 ): Promise<SaveResult> {
   const id = await battle;
   if (!id) return "error";
@@ -35,7 +35,10 @@ export async function finishBattle(
       p_battle: id,
       p_reps: reps,
       p_rep_ms: repMs,
-      p_opponent: opponent,
+      p_opponent: opponent.kind,
+      p_opponent_reps: opponent.reps,
+      p_opponent_name: opponent.name ?? null,
+      p_opponent_region: opponent.region ?? null,
     });
     if (error) return "error";
     return (data as { counted: boolean }).counted ? "saved" : "uncounted";

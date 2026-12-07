@@ -229,7 +229,12 @@ export function useMatch() {
         };
         setMatch(over);
         // Only the player's own push-ups are saved.
-        return finishBattle(ghostBattle.current, reps, repMs, "ghost");
+        return finishBattle(ghostBattle.current, reps, repMs, {
+          kind: "ghost",
+          reps: theirs,
+          name: ghost.match.b_name,
+          region: ghost.match.b_region,
+        });
       }
       const id = matchIdRef.current;
       if (!id) return "error";

@@ -428,7 +428,7 @@ export default function PoseCounter({
     // A match (or its made-up stand-in) saves itself; a bot battle is saved here.
     setSaveStatus(
       botDifficulty
-        ? await finishBattle(battleRef.current, reps, repMs, botDifficulty)
+        ? await finishBattle(battleRef.current, reps, repMs, { kind: botDifficulty, reps: botReps })
         : await mm.finish(reps, repMs)
     );
   }
