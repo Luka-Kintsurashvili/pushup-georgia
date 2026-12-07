@@ -68,7 +68,7 @@ export default function Home() {
           <span>რეგიონი</span>
         </h1>
         <p className="mt-3 max-w-xs text-balance text-[15px] text-muted">
-          გამოდუხება კამერით ითვლება. ყოველი შენი ქულა შენს რეგიონს მიდის.
+          აჯიმანიას კამერა ითვლის. ყოველი შენი ქულა შენს რეგიონს მიდის.
         </p>
       </section>
 

@@ -583,7 +583,7 @@ export default function PoseCounter({
               <div className="flex items-center justify-around gap-4">
                 <div className="text-center">
                   <div className="tabular text-4xl font-black leading-none text-accent">{reps}</div>
-                  <div className="mt-1 text-[10px] font-semibold text-muted">გამოდუხება</div>
+                  <div className="mt-1 text-[10px] font-semibold text-muted">აჯიმანია</div>
                 </div>
                 <div className="text-center">
                   <div
@@ -758,7 +758,7 @@ export default function PoseCounter({
             +{reps}
           </p>
           <p className="relative text-sm text-muted">
-            გამოდუხება · push-ups · {elapsedS} წმ
+            აჯიმანია · push-ups · {elapsedS} წმ
           </p>
 
           {botDifficulty && (

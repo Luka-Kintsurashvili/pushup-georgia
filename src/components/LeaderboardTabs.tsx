@@ -153,7 +153,7 @@ export default function LeaderboardTabs({
       </ol>
 
       <p className="text-center text-xs text-muted">
-        რეიტინგი: გამოდუხება ერთ აქტიურ მოთამაშეზე
+        რეიტინგი: აჯიმანია ერთ აქტიურ მოთამაშეზე
         <br />
         Ranked by reps per active player
       </p>

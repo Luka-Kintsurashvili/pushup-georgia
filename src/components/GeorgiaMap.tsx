@@ -193,7 +193,7 @@ export default function GeorgiaMap({
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-            <Stat value={activeStat.totalReps} label="გამოდუხება" sub="reps" accent />
+            <Stat value={activeStat.totalReps} label="აჯიმანია" sub="reps" accent />
             <Stat value={activeStat.activePlayers} label="მოთამაშე" sub="players" />
             <Stat value={activeStat.repsPerPlayer.toFixed(1)} label="1 მოთამაშეზე" sub="per player" />
           </div>

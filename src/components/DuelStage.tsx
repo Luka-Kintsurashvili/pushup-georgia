@@ -110,7 +110,7 @@ export default function OpponentStage({
         {shownReps !== undefined && (
           <div className="text-right">
             <p className="tabular text-4xl font-black leading-none text-gold">{shownReps}</p>
-            <p className="text-[10px] font-semibold text-muted">მისი გამოდუხება</p>
+            <p className="text-[10px] font-semibold text-muted">მისი აჯიმანია</p>
           </div>
         )}
       </div>
