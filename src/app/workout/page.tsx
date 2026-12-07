@@ -3,6 +3,7 @@ import { REGIONS, type RegionKey } from "@/lib/regions";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
+import MyStats, { type MyStatsData } from "@/components/MyStats";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import { BoltIcon, BotIcon, TimerIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
@@ -14,10 +15,10 @@ const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 export default async function WorkoutHubPage() {
   const { supabase, profile } = await requireProfile();
 
-  const { data: todayRows } = await supabase
-    .from("region_stats_today")
-    .select("*")
-    .returns<RegionStatRow[]>();
+  const [{ data: todayRows }, { data: mine }] = await Promise.all([
+    supabase.from("region_stats_today").select("*").returns<RegionStatRow[]>(),
+    supabase.rpc("my_stats"),
+  ]);
 
   const stats = mergeRegionStats(todayRows ?? null);
   const myRegion = profile.region as RegionKey;
@@ -84,6 +85,8 @@ export default async function WorkoutHubPage() {
             )}
           </div>
         </a>
+
+        {mine && <MyStats stats={mine as MyStatsData} />}
 
         <section className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between px-1">
