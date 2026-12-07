@@ -2,12 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createProfile, regionError, usernameError } from "@/lib/profileRules";
+import { cleanUsername, createProfile, regionError, usernameError } from "@/lib/profileRules";
 import type { AuthFormState } from "@/lib/authErrors";
 
 /** Last step for players who signed in with Google: pick a username and a region. */
 export async function completeProfile(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const username = String(formData.get("username") ?? "").trim();
+  const username = cleanUsername(formData.get("username"));
   const region = String(formData.get("region") ?? "");
   const values = { username, region };
 

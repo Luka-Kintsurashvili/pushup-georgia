@@ -2,13 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createProfile, regionError, usernameError, USERNAME_TAKEN } from "@/lib/profileRules";
+import { cleanUsername, createProfile, regionError, usernameError, USERNAME_TAKEN } from "@/lib/profileRules";
 import { friendlyAuthError, type AuthFormState } from "@/lib/authErrors";
 
 export async function signup(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const username = String(formData.get("username") ?? "").trim();
+  const username = cleanUsername(formData.get("username"));
   const region = String(formData.get("region") ?? "");
   const values = { email, username, region };
 
