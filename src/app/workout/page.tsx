@@ -13,20 +13,18 @@ import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 import type { Challenges } from "@/lib/challenges";
 import { REGION_COLORS } from "@/lib/character";
-import { isTester } from "@/lib/testers";
 
 export const instant = false;
 
 const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 
 export default async function WorkoutHubPage() {
-  const { supabase, profile, userId } = await requireProfile();
+  const { supabase, profile } = await requireProfile();
 
   const [{ data: allRows }, { data: mine }, { data: challengeData }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
     supabase.rpc("my_stats"),
-    // Testers only for now.
-    isTester(userId) ? supabase.rpc("my_challenges") : { data: null },
+    supabase.rpc("my_challenges"),
   ]);
 
   const challenges = challengeData as Challenges | null;
