@@ -4,26 +4,32 @@ import type { MyStats as Stats } from "@/lib/myStats";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
+import ChallengesCard from "@/components/ChallengesCard";
 import CharacterCard from "@/components/CharacterCard";
 import MyStats from "@/components/MyStats";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import PreloadBattle from "@/components/PreloadBattle";
 import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
+import type { Challenges } from "@/lib/challenges";
 import { REGION_COLORS } from "@/lib/character";
+import { isTester } from "@/lib/testers";
 
 export const instant = false;
 
 const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 
 export default async function WorkoutHubPage() {
-  const { supabase, profile } = await requireProfile();
+  const { supabase, profile, userId } = await requireProfile();
 
-  const [{ data: allRows }, { data: mine }] = await Promise.all([
+  const [{ data: allRows }, { data: mine }, { data: challengeData }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
     supabase.rpc("my_stats"),
+    // Testers only for now.
+    isTester(userId) ? supabase.rpc("my_challenges") : { data: null },
   ]);
 
+  const challenges = challengeData as Challenges | null;
   const stats = mergeRegionStats(allRows ?? null);
   const myRegion = profile.region as RegionKey;
   const myNames = REGIONS.find((r) => r.key === myRegion);
@@ -63,8 +69,10 @@ export default async function WorkoutHubPage() {
         </section>
 
         {mine && (
-          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} />
+          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} />
         )}
+
+        {challenges && <ChallengesCard challenges={challenges} myRegion={myRegion} />}
 
         {mine && <MyStats stats={mine as Stats} />}
 

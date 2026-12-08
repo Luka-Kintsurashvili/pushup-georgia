@@ -1,3 +1,4 @@
+import type { Challenges } from "@/lib/challenges";
 import type { MyStats } from "@/lib/myStats";
 import type { RegionKey } from "@/lib/regions";
 
@@ -27,15 +28,14 @@ export function levelFor(total: number) {
 export type CapeKey = "plain" | "red" | "blue" | "silver" | "gold" | "fire" | "stars";
 
 /** Capes, from the most common to the rarest. */
-export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<MyStats, "wins" | "bot_wins">) => boolean }[] = [
+export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<MyStats, "wins" | "bot_wins">, c: Challenges | null) => boolean }[] = [
   { key: "plain", ka: "უბრალო", how: "ყველას აქვს", earned: () => true },
   { key: "red", ka: "წითელი", how: "მოუგე ადვილ ბოტს", earned: (s) => s.bot_wins.easy > 0 },
   { key: "blue", ka: "ლურჯი", how: "მოუგე საშუალო ბოტს", earned: (s) => s.bot_wins.medium > 0 },
   { key: "silver", ka: "ვერცხლის", how: "მოუგე რთულ ბოტს", earned: (s) => s.bot_wins.hard > 0 },
   { key: "gold", ka: "ოქროს", how: "50 მოგება", earned: (s) => s.wins >= 50 },
-  // Nobody can earn these yet.
-  { key: "fire", ka: "ცეცხლის", how: "მომავალი ჩელენჯისთვის", earned: () => false },
-  { key: "stars", ka: "კოსმოსის", how: "მომავალი ჩელენჯისთვის", earned: () => false },
+  { key: "fire", ka: "ცეცხლის", how: "მომავალი ჩელენჯისთვის", earned: (_, c) => c?.fire?.won ?? false },
+  { key: "stars", ka: "კოსმოსის", how: "მომავალი ჩელენჯისთვის", earned: (_, c) => c?.cosmos?.won ?? false },
 ];
 
 /** The same colours as in the videos. */

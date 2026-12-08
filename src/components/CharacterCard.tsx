@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { CapePicture } from "@/components/Cape";
 import Character from "@/components/Character";
 import { CAPES, LEVELS, levelFor, type CapeKey } from "@/lib/character";
+import type { Challenges } from "@/lib/challenges";
 import type { MyStats } from "@/lib/myStats";
 
 const SAVED = "aizide-cape";
@@ -20,12 +21,14 @@ function readSaved() {
 export default function CharacterCard({
   stats,
   color,
+  challenges = null,
 }: {
   stats: Pick<MyStats, "total" | "wins" | "bot_wins">;
   color: string;
+  challenges?: Challenges | null;
 }) {
   const mine = levelFor(stats.total);
-  const earned = CAPES.filter((c) => c.earned(stats)).map((c) => c.key);
+  const earned = CAPES.filter((c) => c.earned(stats, challenges)).map((c) => c.key);
   const saved = useSyncExternalStore(never, readSaved, () => null);
   const [picked, setPicked] = useState<CapeKey | null>(null);
   const [back, setBack] = useState(false);
@@ -95,13 +98,13 @@ export default function CharacterCard({
               >
                 <CapePicture cape={c.key} className={"h-24 w-24 " + (has ? "" : "opacity-45")} />
                 <span className="mt-1 text-[13px] font-bold leading-tight">{c.ka}</span>
-                <span className={"mt-0.5 text-[11px] leading-tight " + (has ? "text-success" : "text-muted")}>{has ? "გახსნილია" : c.how}</span>
+                <span className={"mt-0.5 text-[11px] leading-tight " + (has ? "text-success" : "text-muted")}>{has ? "გახსნილია" : (c.key === "fire" && challenges?.fire) || (c.key === "stars" && challenges?.cosmos) ? "მოიგე ჩელენჯი" : c.how}</span>
               </button>
             );
           })}
         </div>
         <p className="mt-2 text-sm leading-snug text-muted">
-          <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ მომავალ ჩელენჯებში მოიგებ.
+          <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ {challenges?.fire ? "ჩელენჯებში" : "მომავალ ჩელენჯებში"} მოიგებ.
         </p>
       </div>
     </section>
