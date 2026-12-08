@@ -18,8 +18,8 @@ export type Challenges = {
     mine: number;
     place: number | null;
     won: boolean;
-    /** The best player of each region, most push-ups first. */
-    leaders: { region: string; name: string; reps: number }[];
+    /** First place in the player's region. Null until someone there plays. */
+    leader: { name: string; reps: number } | null;
   } | null;
 };
 

@@ -17,7 +17,7 @@ insert into public.challenges (key, starts_on, ends_on) values
   ('fire', '2026-12-14', '2026-12-31'),
   ('cosmos', '2026-12-21', '2026-12-27');
 
--- The caller's progress in both challenges, and who leads each region. Only reads.
+-- The caller's progress in both challenges, and who leads their region. Only reads.
 create function public.my_challenges()
 returns jsonb
 language sql
@@ -73,10 +73,10 @@ as $$
         'place', (select place from cosmos where user_id = auth.uid()),
         'won', c.confirmed and t.d > c.ends_on
           and exists (select 1 from cosmos where user_id = auth.uid() and place = 1),
-        'leaders', (
-          select coalesce(jsonb_agg(jsonb_build_object('region', x.region, 'name', p.username, 'reps', x.reps) order by x.reps desc), '[]'::jsonb)
+        'leader', (
+          select jsonb_build_object('name', p.username, 'reps', x.reps)
           from cosmos x join public.profiles p on p.id = x.user_id
-          where x.place = 1
+          where x.place = 1 and x.region = (select region from public.profiles where id = auth.uid())
         )
       )
       from public.challenges c where c.key = 'cosmos'

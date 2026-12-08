@@ -103,9 +103,12 @@ export default function CharacterCard({
             );
           })}
         </div>
-        <p className="mt-2 text-sm leading-snug text-muted">
-          <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ {challenges?.fire ? "ჩელენჯებში" : "მომავალ ჩელენჯებში"} მოიგებ.
-        </p>
+        {/* The challenge card says it once there are challenges. */}
+        {!challenges?.fire && !challenges?.cosmos && (
+          <p className="mt-2 text-sm leading-snug text-muted">
+            <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ მომავალ ჩელენჯებში მოიგებ.
+          </p>
+        )}
       </div>
     </section>
   );
