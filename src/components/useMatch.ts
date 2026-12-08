@@ -9,14 +9,19 @@ import { makeGhost, type Ghost } from "@/lib/ghost";
 export type QueueState = "idle" | "searching" | "matched" | "error";
 
 const SEARCH_EVERY_MS = 2000;
-const POLL_EVERY_MS = 1500;
+/** Ask the server for the opponent's score when no news is newer than this. */
+const POLL_AFTER_MS = 1500;
+/** The server never accepts more than this in one battle (match_rep_cap). */
+const MAX_REPS = 46;
 
 /**
  * Real 1v1 matchmaking. While searching it calls find_match every ~2s (that
- * call is also the "I'm still here" heartbeat). Once paired it follows the
- * match row through realtime, with polling as a fallback, reports this
- * player's reps as they happen, and submits the final score. If nobody turns
- * up, playGhost() swaps in a made-up opponent that behaves like a real match.
+ * call is also the "I'm still here" heartbeat). Once paired the two phones
+ * send each other their reps directly (broadcast, so the database does nothing;
+ * following the row with postgres_changes was half of its work). That is only
+ * for the screen: reps are also reported to the server, which decides the
+ * result, and it polls when there was no news for a while. If nobody turns up,
+ * playGhost() swaps in a made-up opponent that behaves like a real match.
  */
 export function useMatch() {
   const [supabase] = useState(() => createClient());
@@ -30,6 +35,9 @@ export function useMatch() {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const joinedRef = useRef(false);
+  /** When to ask the server next (local clock). Any news moves it forward. */
+  const nextPollAt = useRef(0);
   const matchIdRef = useRef<string | null>(null);
   const queueRef = useRef<QueueState>("idle");
   /** Swapping to a made-up opponent: stop asking for real ones. */
@@ -46,6 +54,8 @@ export function useMatch() {
     setMatch((prev) => {
       // Keep the newest view; reps only ever go up, so never step backwards.
       if (prev && prev.id === m.id) {
+        if (m.status === "finished") return m; // The server has the last word.
+        if (prev.status === "finished") return prev; // A slow answer from before the end.
         return { ...m, a_reps: Math.max(prev.a_reps, m.a_reps), b_reps: Math.max(prev.b_reps, m.b_reps) };
       }
       return m;
@@ -57,7 +67,13 @@ export function useMatch() {
     pollTimer.current = null;
     if (channelRef.current) supabase.removeChannel(channelRef.current);
     channelRef.current = null;
+    joinedRef.current = false;
   }, [supabase]);
+
+  /** Tell the opponent's phone. Never waits and may get lost: the server has it too. */
+  const tell = useCallback((event: "reps" | "done", payload: { reps?: number } = {}) => {
+    if (joinedRef.current) channelRef.current?.send({ type: "broadcast", event, payload }).catch(() => {});
+  }, []);
 
   const stopSearching = useCallback(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -68,19 +84,29 @@ export function useMatch() {
     (m: Match) => {
       stopFollowing();
       matchIdRef.current = m.id;
-      channelRef.current = supabase
-        .channel(`match-${m.id}`)
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${m.id}` },
-          (payload) => {
-            const row = payload.new as Omit<Match, "server_now" | "side" | "duration_s">;
-            setMatch((prev) => (prev ? { ...prev, ...row, a_reps: Math.max(prev.a_reps, row.a_reps), b_reps: Math.max(prev.b_reps, row.b_reps) } : prev));
-          }
-        )
-        .subscribe();
+      // Nothing can change before the battle starts.
+      const untilStart = m.starts_at ? new Date(m.starts_at).getTime() - new Date(m.server_now).getTime() : 0;
+      nextPollAt.current = Date.now() + Math.max(0, untilStart) + POLL_AFTER_MS;
+      const theirs = m.side === "a" ? "b_reps" : "a_reps";
+      const channel = supabase
+        .channel(`duel-${m.id}`)
+        .on("broadcast", { event: "reps" }, ({ payload }) => {
+          const reps = payload?.reps;
+          if (!Number.isInteger(reps) || reps < 0 || reps > MAX_REPS) return;
+          nextPollAt.current = Math.max(nextPollAt.current, Date.now() + POLL_AFTER_MS);
+          setMatch((prev) => (prev?.id === m.id && prev.status === "matched" && prev[theirs] < reps ? { ...prev, [theirs]: reps } : prev));
+        })
+        // They saved their final score: the result may be ready.
+        .on("broadcast", { event: "done" }, () => {
+          nextPollAt.current = 0;
+        });
+      channelRef.current = channel;
+      channel.subscribe((status) => {
+        if (channelRef.current === channel) joinedRef.current = status === "SUBSCRIBED";
+      });
       pollTimer.current = setInterval(async () => {
-        if (!matchIdRef.current) return;
+        if (!matchIdRef.current || Date.now() < nextPollAt.current) return;
+        nextPollAt.current = Date.now() + POLL_AFTER_MS;
         try {
           const { match: fresh } = await matchApi.get(supabase, matchIdRef.current);
           apply(fresh);
@@ -88,7 +114,7 @@ export function useMatch() {
         } catch {
           // Transient network error: the next poll will retry.
         }
-      }, POLL_EVERY_MS);
+      }, 200);
     },
     [apply, stopFollowing, supabase]
   );
@@ -196,6 +222,7 @@ export function useMatch() {
       const id = matchIdRef.current;
       const st = reportState.current;
       st.want = Math.max(st.want, reps);
+      tell("reps", { reps });
       if (!id || st.inflight) return;
       st.inflight = true;
       try {
@@ -203,6 +230,7 @@ export function useMatch() {
           const n = st.want;
           const { match: m } = await matchApi.report(supabase, id, n);
           st.sent = n;
+          nextPollAt.current = Date.now() + POLL_AFTER_MS;
           apply(m);
         }
       } catch {
@@ -211,7 +239,7 @@ export function useMatch() {
         st.inflight = false;
       }
     },
-    [apply, supabase]
+    [apply, supabase, tell]
   );
 
   const finish = useCallback(
@@ -242,6 +270,7 @@ export function useMatch() {
         try {
           const { match: m } = await matchApi.finish(supabase, id, reps, repMs);
           apply(m);
+          tell("done");
           return m.counted === false ? "uncounted" : "saved";
         } catch {
           await new Promise((r) => setTimeout(r, 800));
@@ -249,7 +278,7 @@ export function useMatch() {
       }
       return "error";
     },
-    [apply, ghost, supabase]
+    [apply, ghost, supabase, tell]
   );
 
   // Leave the queue if the page closes mid-search.
