@@ -4,18 +4,21 @@ import type { MyStats as Stats } from "@/lib/myStats";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
 import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
+import CharacterCard from "@/components/CharacterCard";
 import MyStats from "@/components/MyStats";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import PreloadBattle from "@/components/PreloadBattle";
 import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
+import { REGION_COLORS } from "@/lib/character";
+import { isTester } from "@/lib/testers";
 
 export const instant = false;
 
 const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 
 export default async function WorkoutHubPage() {
-  const { supabase, profile } = await requireProfile();
+  const { supabase, profile, userId } = await requireProfile();
 
   const [{ data: allRows }, { data: mine }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
@@ -59,6 +62,16 @@ export default async function WorkoutHubPage() {
           </div>
           <GeorgiaMap stats={stats} myRegion={myRegion} />
         </section>
+
+        {/* Testers only for now, with buttons to look at every level. */}
+        {mine && isTester(userId) && (
+          <CharacterCard
+            total={(mine as Stats).total}
+            robotUnlocked={((mine as Stats).hard_wins ?? 0) > 0}
+            color={REGION_COLORS[myRegion]}
+            preview
+          />
+        )}
 
         {mine && <MyStats stats={mine as Stats} />}
 

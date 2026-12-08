@@ -249,3 +249,76 @@ body {
   transform-origin: 50px 149px;
   animation: phone-lean 5s ease-in-out infinite;
 }
+
+/* The player's character. */
+@keyframes char-breathe {
+  50% {
+    transform: scaleY(1.014);
+  }
+}
+@keyframes char-flame {
+  0%,
+  100% {
+    transform: scale(1, 0.86);
+  }
+  30% {
+    transform: scale(0.94, 1.06) skewX(2deg);
+  }
+  65% {
+    transform: scale(1.04, 0.94) skewX(-2deg);
+  }
+}
+@keyframes char-bolt {
+  0%,
+  78%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  80%,
+  84%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes char-core {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes char-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.char-breathe {
+  transform-origin: 0 224px;
+  animation: char-breathe 3.2s ease-in-out infinite;
+}
+.char-flame {
+  transform-origin: 0 224px;
+  animation: char-flame 1.3s ease-in-out infinite;
+}
+.char-bolt {
+  opacity: 0;
+  animation: char-bolt 2.4s linear infinite;
+}
+.char-core {
+  animation: char-core 1.6s ease-in-out infinite;
+}
+.char-rays {
+  transform-origin: 0 112px;
+  animation: char-rays 40s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .char-breathe,
+  .char-flame,
+  .char-core,
+  .char-rays {
+    animation: none;
+  }
+  .char-bolt {
+    opacity: 1;
+    animation: none;
+  }
+}
