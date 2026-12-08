@@ -29,9 +29,9 @@ export type CapeKey = "plain" | "red" | "blue" | "silver" | "gold" | "fire" | "s
 /** Capes, from the most common to the rarest. */
 export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<MyStats, "wins" | "bot_wins">) => boolean }[] = [
   { key: "plain", ka: "უბრალო", how: "ყველას აქვს", earned: () => true },
-  { key: "red", ka: "წითელი", how: "მოუგე ადვილ ბოტს", earned: (s) => (s.bot_wins?.easy ?? 0) > 0 },
-  { key: "blue", ka: "ლურჯი", how: "მოუგე საშუალო ბოტს", earned: (s) => (s.bot_wins?.medium ?? 0) > 0 },
-  { key: "silver", ka: "ვერცხლის", how: "მოუგე რთულ ბოტს", earned: (s) => (s.bot_wins?.hard ?? 0) > 0 },
+  { key: "red", ka: "წითელი", how: "მოუგე ადვილ ბოტს", earned: (s) => s.bot_wins.easy > 0 },
+  { key: "blue", ka: "ლურჯი", how: "მოუგე საშუალო ბოტს", earned: (s) => s.bot_wins.medium > 0 },
+  { key: "silver", ka: "ვერცხლის", how: "მოუგე რთულ ბოტს", earned: (s) => s.bot_wins.hard > 0 },
   { key: "gold", ka: "ოქროს", how: "50 მოგება", earned: (s) => s.wins >= 50 },
   // Nobody can earn these yet.
   { key: "fire", ka: "ცეცხლის", how: "მომავალი ჩელენჯისთვის", earned: () => false },

@@ -10,8 +10,8 @@ export type MyStats = {
   wins: number;
   losses: number;
   ties: number;
-  /** Times each practice bot was beaten. Missing until the database function sends it. */
-  bot_wins?: { easy: number; medium: number; hard: number };
+  /** Times each practice bot was beaten. */
+  bot_wins: { easy: number; medium: number; hard: number };
   best_day: number;
   /** Days in a row with at least one push-up. */
   streak: number;
