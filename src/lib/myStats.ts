@@ -13,8 +13,6 @@ export type MyStats = {
   best_day: number;
   /** Days in a row with at least one push-up. */
   streak: number;
-  /** Times the hard bot was beaten. Missing until the database function sends it. */
-  hard_wins?: number;
   region_total: number;
   region_mine: number;
   /** The last 30 days, oldest first. */

@@ -250,75 +250,59 @@ body {
   animation: phone-lean 5s ease-in-out infinite;
 }
 
-/* The player's character. */
+/* The player's character and its cape. */
 @keyframes char-breathe {
   50% {
-    transform: scaleY(1.014);
+    transform: scaleY(1.012);
   }
 }
-@keyframes char-flame {
+@keyframes cape-wave {
   0%,
   100% {
-    transform: scale(1, 0.86);
+    transform: skewX(-1.5deg) scaleX(0.98);
   }
-  30% {
-    transform: scale(0.94, 1.06) skewX(2deg);
-  }
-  65% {
-    transform: scale(1.04, 0.94) skewX(-2deg);
+  50% {
+    transform: skewX(3deg) scaleX(1.03);
   }
 }
-@keyframes char-bolt {
-  0%,
-  78%,
-  86%,
-  100% {
+@keyframes cape-twinkle {
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes cape-ember {
+  0% {
     opacity: 0;
+    transform: translateY(0);
   }
-  80%,
-  84%,
-  92% {
+  25% {
     opacity: 1;
   }
-}
-@keyframes char-core {
-  50% {
-    opacity: 0.55;
-  }
-}
-@keyframes char-rays {
-  to {
-    transform: rotate(360deg);
+  100% {
+    opacity: 0;
+    transform: translateY(-70px);
   }
 }
 .char-breathe {
   transform-origin: 0 224px;
   animation: char-breathe 3.2s ease-in-out infinite;
 }
-.char-flame {
-  transform-origin: 0 224px;
-  animation: char-flame 1.3s ease-in-out infinite;
+.cape-wave {
+  transform-origin: 0 70px;
+  animation: cape-wave 3.6s ease-in-out infinite;
 }
-.char-bolt {
+.cape-twinkle {
+  animation: cape-twinkle 2s ease-in-out infinite;
+}
+.cape-ember {
   opacity: 0;
-  animation: char-bolt 2.4s linear infinite;
-}
-.char-core {
-  animation: char-core 1.6s ease-in-out infinite;
-}
-.char-rays {
-  transform-origin: 0 112px;
-  animation: char-rays 40s linear infinite;
+  animation: cape-ember 2.4s ease-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .char-breathe,
-  .char-flame,
-  .char-core,
-  .char-rays {
-    animation: none;
-  }
-  .char-bolt {
-    opacity: 1;
+  .cape-wave,
+  .cape-twinkle,
+  .cape-ember {
     animation: none;
   }
 }

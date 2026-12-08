@@ -63,14 +63,9 @@ export default async function WorkoutHubPage() {
           <GeorgiaMap stats={stats} myRegion={myRegion} />
         </section>
 
-        {/* Testers only for now, with buttons to look at every level. */}
+        {/* Testers only for now, with buttons to look at every level and cape. */}
         {mine && isTester(userId) && (
-          <CharacterCard
-            total={(mine as Stats).total}
-            robotUnlocked={((mine as Stats).hard_wins ?? 0) > 0}
-            color={REGION_COLORS[myRegion]}
-            preview
-          />
+          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} preview />
         )}
 
         {mine && <MyStats stats={mine as Stats} />}
