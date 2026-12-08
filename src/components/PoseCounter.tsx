@@ -12,6 +12,8 @@ import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/ic
 import OpponentStage from "@/components/DuelStage";
 import DepthMeter from "@/components/DepthMeter";
 import OpenInBrowser from "@/components/OpenInBrowser";
+import { PhoneGuide, phoneGuideSeen, SetupLights } from "@/components/PhoneSetup";
+import { usePhoneTilt } from "@/components/usePhoneTilt";
 import { isInAppBrowser } from "@/lib/inAppBrowser";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
@@ -37,6 +39,7 @@ const GHOST_AFTER_S = 25;
 
 type Phase =
   | "idle"
+  | "guide"
   | "initializing"
   | "calibration"
   | "countdown"
@@ -57,6 +60,9 @@ const BODY_HINTS = {
   not_facing: "თავი კამერისკენ · Point your head at the camera",
   upright: "დადექი push-up პოზაში · Get into push-up position",
 };
+
+/** How long the camera waits for an answer about the tilt sensor. */
+const TILT_ANSWER_MS = 10_000;
 
 const CAMERA_ON_PHASES: Phase[] = ["initializing", "calibration", "countdown", "counting"];
 
@@ -101,6 +107,7 @@ export default function PoseCounter({
   autoStart = false,
   botDifficulty = null,
   checkBody = false,
+  phoneSetup = false,
 }: {
   region: string;
   regionLabel: string;
@@ -108,6 +115,8 @@ export default function PoseCounter({
   botDifficulty?: BotDifficulty | null;
   /** Count by real depth instead of hands, and refuse knees, standing and a moving phone. Testers only for now. */
   checkBody?: boolean;
+  /** Teach leaning the phone on a wall, and check its angle while setting up. Testers only for now. */
+  phoneSetup?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -137,6 +146,8 @@ export default function PoseCounter({
   const matchMode = !botDifficulty;
   const mm = useMatch();
   const opp = mm.match ? opponentOf(mm.match) : null;
+
+  const { tilt, enable: enableTilt } = usePhoneTilt();
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -220,6 +231,9 @@ export default function PoseCounter({
       // Camera first: players see themselves right away while the model downloads.
       const model = loadModel();
       model.catch(() => {}); // Handled below, once the camera is on.
+      // One question at a time. The limit is for browsers that never answer.
+      if (phoneSetup) await Promise.race([enableTilt(), new Promise((r) => setTimeout(r, TILT_ANSWER_MS))]);
+      if (!mountedRef.current) return;
       const stream = await getFrontCameraStream();
       // With permission already given, the camera can be faster than the first render of the <video>.
       while (mountedRef.current && !videoRef.current) await new Promise((r) => setTimeout(r, 16));
@@ -246,8 +260,15 @@ export default function PoseCounter({
     }
   }
 
+  /** Battle links start by themselves, but the first time a player learns where to put the phone. */
+  function autoStartFlow() {
+    if (!phoneSetup || phoneGuideSeen()) return startFlow();
+    setPhase("guide");
+    loadModel().catch(() => {}); // Tried again, with a message, when the camera starts.
+  }
+
   useEffect(() => {
-    startFlowRef.current = startFlow;
+    startFlowRef.current = autoStartFlow;
   });
 
   useEffect(() => {
@@ -272,6 +293,7 @@ export default function PoseCounter({
 
     const result = landmarker.detectForVideo(video, performance.now());
     const landmarks: NormalizedLandmark[] | undefined = result.landmarks[0];
+    const world = result.worldLandmarks[0];
 
     if (ctx) {
       ctx.save();
@@ -305,7 +327,7 @@ export default function PoseCounter({
         } else {
           lastBodyMsRef.current = now;
           postureOkRef.current = true;
-          legCheckRef.current.update(landmarks, aspect, now);
+          legCheckRef.current.update(landmarks, world, aspect, now);
           const result = depthCounterRef.current.update(frame, now);
           setDepth(result.depth);
           setRepPhase(result.state);
@@ -545,6 +567,9 @@ export default function PoseCounter({
 
   const cameraActive = CAMERA_ON_PHASES.includes(phase);
   const searching = matchMode && mm.queue === "searching";
+  /** The lights need room, and so do the bot buttons while searching. */
+  const settingUp = phoneSetup && (phase === "initializing" || phase === "calibration");
+  const offerBot = searchSecs >= OFFER_BOT_AFTER_S;
   const rivalReps = botDifficulty ? botReps : opp ? opp.reps : null;
   const oppLabel = opp?.name
     ? { ka: opp.name, en: `${regionKa(opp.region)} · მოწინააღმდეგე` }
@@ -587,18 +612,20 @@ export default function PoseCounter({
             />
 
             {searching && phase === "calibration" && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-2xl bg-black/75 px-6 text-center backdrop-blur-sm">
-                <div className="pulse-ring relative flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
-                  <span className="h-3 w-3 animate-ping rounded-full bg-accent" />
-                </div>
-                <div>
+              <div className={"absolute inset-0 flex flex-col items-center justify-center rounded-2xl text-center backdrop-blur-sm " + (phoneSetup ? "z-20 gap-2 bg-black/90 px-4" : "gap-4 bg-black/75 px-6")}>
+                {!(phoneSetup && offerBot) && (
+                  <div className="pulse-ring relative flex h-16 w-16 items-center justify-center rounded-full bg-accent/20">
+                    <span className="h-3 w-3 animate-ping rounded-full bg-accent" />
+                  </div>
+                )}
+                <div className={phoneSetup && offerBot ? "[@media(max-height:620px)]:hidden" : ""}>
                   <p className="text-base font-extrabold">ვეძებთ მოწინააღმდეგეს…</p>
                   <p className="text-xs text-muted">Finding a player from another region</p>
                 </div>
                 <p className="tabular font-mono text-2xl font-bold text-white/80">
                   {Math.floor(searchSecs / 60)}:{String(searchSecs % 60).padStart(2, "0")}
                 </p>
-                {searchSecs >= OFFER_BOT_AFTER_S && (
+                {offerBot && (
                   <div className="rise-in w-full">
                     <p className="text-sm font-bold">ჯერ არავინაა. ებრძოლე ბოტს!</p>
                     <p className="text-[11px] text-muted">ქულა მაინც შენს რეგიონს ემატება · Still counts for your region</p>
@@ -707,7 +734,7 @@ export default function PoseCounter({
           {/* Your camera: a wide strip along the bottom, with the live depth meter. */}
           <div
             className={
-              (checkBody ? "h-[46dvh]" : "aspect-video") +
+              (settingUp ? "h-[32dvh]" : checkBody ? "h-[46dvh]" : "aspect-video") +
               " relative w-full shrink-0 overflow-hidden rounded-2xl border border-accent/30 bg-black shadow-[0_10px_30px_-12px_rgba(229,38,47,0.5)]"
             }
           >
@@ -745,8 +772,9 @@ export default function PoseCounter({
             {checkBody && phase === "counting" && (
               <span className="tabular absolute left-2 top-9 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-bold leading-tight">
                 ტესტი · არ ჩაითვალა: {refused}
+                {tilt.state === "on" && <span className="block font-medium text-muted">კუთხე · Angle {tilt.lean}°</span>}
                 {lastVerdict && (
-                  <span className="block font-medium text-muted">ფეხი · Leg {lastVerdict.thigh.toFixed(2)}</span>
+                  <span className="block font-medium text-muted">მუხლი · Knee {lastVerdict.kneeScore.toFixed(2)}</span>
                 )}
               </span>
             )}
@@ -763,6 +791,8 @@ export default function PoseCounter({
           </div>
         </div>
       )}
+
+      {phase === "guide" && <PhoneGuide onReady={startFlow} />}
 
       {phase === "idle" && (
         <div className="card relative flex flex-1 flex-col items-center justify-center gap-6 overflow-hidden px-6 py-8 text-center">
@@ -786,8 +816,12 @@ export default function PoseCounter({
           </div>
           <ul className="relative flex w-full flex-col gap-2 text-left">
             {[
-              { Icon: PhoneStandIcon, ka: "ტელეფონი იატაკზე, შენკენ მიმართული", en: "Phone on the floor, facing you" },
-              { Icon: CameraIcon, ka: "მხრები და ხელები კადრში უნდა ჩანდეს", en: "Shoulders and hands in frame" },
+              phoneSetup
+                ? { Icon: PhoneStandIcon, ka: "მიაყუდე ტელეფონი კედელზე, თითქმის სწორად", en: "Lean your phone on a wall, almost straight up" }
+                : { Icon: PhoneStandIcon, ka: "ტელეფონი იატაკზე, შენკენ მიმართული", en: "Phone on the floor, facing you" },
+              checkBody
+                ? { Icon: CameraIcon, ka: "მხრები და ფეხები კადრში უნდა ჩანდეს", en: "Shoulders and feet in frame" }
+                : { Icon: CameraIcon, ka: "მხრები და ხელები კადრში უნდა ჩანდეს", en: "Shoulders and hands in frame" },
               { Icon: TimerIcon, ka: `${BATTLE_DURATION_S} წამი — რაც შეიძლება მეტი`, en: `${BATTLE_DURATION_S} seconds, max reps` },
               ...(matchMode
                 ? [{ Icon: BoltIcon, ka: "მოწინააღმდეგე სხვა რეგიონიდან", en: "Live opponent from another region" }]
@@ -806,7 +840,12 @@ export default function PoseCounter({
       )}
 
       {phase === "initializing" && <OpenInBrowser path="/login" />}
-      {phase === "initializing" && (
+      {phoneSetup && phase === "initializing" && cameraOn && (
+        <div className="card p-2">
+          <SetupLights tilt={tilt} bodyVisible={false} looking={false} onAskTilt={enableTilt} />
+        </div>
+      )}
+      {phase === "initializing" && !(phoneSetup && cameraOn) && (
         <p className="text-center text-sm text-muted">
           {cameraOn
             ? "დადე ტელეფონი იატაკზე, შენკენ მიმართული · Put the phone on the floor, facing you"
@@ -827,7 +866,22 @@ export default function PoseCounter({
         </div>
       )}
 
-      {phase === "calibration" && (
+      {phoneSetup && phase === "calibration" && (
+        <div className="card flex flex-col gap-2 p-2">
+          <SetupLights tilt={tilt} bodyVisible={bodyVisible} looking onAskTilt={enableTilt} />
+          {matchMode ? (
+            <button onClick={cancelSearch} className="btn btn-ghost w-full py-1.5 text-sm">
+              გაუქმება
+            </button>
+          ) : (
+            <button onClick={startCountdown} className="btn btn-primary w-full py-2.5">
+              დაწყება
+            </button>
+          )}
+        </div>
+      )}
+
+      {!phoneSetup && phase === "calibration" && (
         <div className="card flex items-center gap-3 p-3">
           <div className="min-w-0 flex-1">
             <div

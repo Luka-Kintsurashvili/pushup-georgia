@@ -46,6 +46,7 @@ export default async function WorkoutSessionPage({
           autoStart={start === "1"}
           botDifficulty={botDifficulty}
           checkBody={isTester(userId)}
+          phoneSetup={isTester(userId)}
         />
       </div>
     </main>

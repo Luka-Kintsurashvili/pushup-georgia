@@ -230,3 +230,22 @@ body {
     animation: none;
   }
 }
+
+/* Phone setup picture: the phone tips up from lying on its back until it rests on the wall. */
+@keyframes phone-lean {
+  0%,
+  12% {
+    transform: translateX(44px) rotate(-74deg);
+    opacity: 0.55;
+  }
+  32%,
+  100% {
+    transform: rotate(-9deg);
+    opacity: 1;
+  }
+}
+
+.phone-lean {
+  transform-origin: 50px 149px;
+  animation: phone-lean 5s ease-in-out infinite;
+}

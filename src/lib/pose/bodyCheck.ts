@@ -6,7 +6,8 @@
 // and real push-ups were thrown away as "the hands moved". Shoulders, hips and
 // legs stay in the picture, so this uses only those:
 //  - facing: the body points straight at the camera, not across the picture
-//  - legs: on the toes the thighs look short, on the knees or standing they look long
+//  - legs: on the toes the legs are straight and the thighs look short; on the knees the
+//    knees are bent and the thighs look long
 //  - feet: they stay put in a push-up; if they move with the shoulders, the phone is moving.
 //    They have to be in the picture: otherwise the model makes the legs up.
 //
@@ -26,8 +27,22 @@ const SHOULDER_SLOPE_MAX = 0.6;
 const TORSO_MAX = 1.1;
 
 const STANDING_THIGH = 0.55;
-/** On the knees the thighs are long and the ankles level with the knees or above them. */
-const KNEES_THIGH_MINUS_SHIN = 0.36;
+/**
+ * On the knees two things show, each too weakly to trust alone: the thighs look longer than
+ * the shins, and the knees are bent (from the model's 3D guess). `kneeScore` adds them up.
+ * Recordings of one person, at 30, 15 and 10 pictures a second: on the toes up to 0.60,
+ * on the knees mostly over 0.7. Set just above the toes: refusing a real push-up is worse
+ * than missing a knee one.
+ */
+const KNEES_SCORE = 0.63;
+const BEND_DEGREES_PER_POINT = 50;
+/**
+ * The knees show best while the player is still, arms straight, before going down, and blur
+ * during the movement. So look back a little further and lean towards the higher values.
+ * From 1000 ms, a push-up on the toes right after resting on the knees gets refused.
+ */
+const KNEES_BEFORE_BOTTOM_MS = 800;
+const KNEES_PERCENTILE = 0.65;
 /** Share of the shoulders' movement that the feet may follow (about 0.3 at most in real push-ups). */
 const FEET_FOLLOW_MAX = 0.6;
 /** Feet lower than this (1 = bottom edge) are cut off. The model then invents the legs, so nothing can be judged. */
@@ -47,18 +62,40 @@ const KNEES = [25, 26] as const;
 
 export type BodyStatus = "ok" | "not_visible" | "not_facing" | "upright";
 export type BodyProblem = "legs_hidden" | "knees" | "standing" | "phone_moved";
-export type BodyVerdict = { problem: BodyProblem | null; thigh: number };
+export type BodyVerdict = { problem: BodyProblem | null; kneeScore: number };
 
-type Sample = { ms: number; shoulderY: number; feetY: number; thigh: number; shin: number };
+type Sample = { ms: number; shoulderY: number; feetY: number; thigh: number; shin: number; bend: number };
 
 const middle = (landmarks: Point[], a: number, b: number) => ({
   x: (landmarks[a].x + landmarks[b].x) / 2,
   y: (landmarks[a].y + landmarks[b].y) / 2,
 });
 
-function median(values: number[]): number {
+function percentile(values: number[], share: number): number {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[sorted.length >> 1];
+  return sorted[Math.round((sorted.length - 1) * share)];
+}
+
+const median = (values: number[]) => percentile(values, 0.5);
+
+/** At the bottom the head hides the legs, so measure them in the upper half of the movement. */
+function upperHalf(samples: Sample[]): Sample[] {
+  const ys = samples.map((s) => s.shoulderY);
+  const halfway = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return samples.filter((s) => s.shoulderY <= halfway);
+}
+
+/** How far the knees are from straight, in degrees, as the middle of both legs. */
+function kneeBend(world: Point[]): number {
+  const bend = (hip: number, knee: number, ankle: number) => {
+    const from = (p: Point) => [p.x - world[knee].x, p.y - world[knee].y, (p.z ?? 0) - (world[knee].z ?? 0)];
+    const [a, b] = [from(world[hip]), from(world[ankle])];
+    const cos = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.max(Math.hypot(...a) * Math.hypot(...b), 1e-6);
+    return 180 - (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+  };
+  return (
+    (bend(LANDMARK.LEFT_HIP, KNEES[0], LANDMARK.LEFT_ANKLE) + bend(LANDMARK.RIGHT_HIP, KNEES[1], LANDMARK.RIGHT_ANKLE)) / 2
+  );
 }
 
 /** How much a body part follows the shoulders up and down: 0 = stays put, 1 = the whole picture moves. */
@@ -104,8 +141,8 @@ export function feetInPicture(landmarks: Point[]): boolean {
 export class LegCheck {
   private samples: Sample[] = [];
 
-  /** Feed every frame the rep counter gets. */
-  update(landmarks: Point[], aspect: number, nowMs: number) {
+  /** Feed every frame the rep counter gets. `world` is the same body in 3D, in metres. */
+  update(landmarks: Point[], world: Point[], aspect: number, nowMs: number) {
     const width = shoulderWidth(landmarks, aspect);
     const hipY = middle(landmarks, LANDMARK.LEFT_HIP, LANDMARK.RIGHT_HIP).y;
     const kneeY = middle(landmarks, KNEES[0], KNEES[1]).y;
@@ -116,6 +153,7 @@ export class LegCheck {
       feetY,
       thigh: (kneeY - hipY) / width,
       shin: (feetY - kneeY) / width,
+      bend: kneeBend(world),
     });
     while (this.samples[0].ms < nowMs - WINDOW_MS) this.samples.shift();
   }
@@ -124,28 +162,27 @@ export class LegCheck {
   judge(): BodyVerdict {
     const seen = this.samples;
     this.samples = [];
-    if (seen.length === 0) return { problem: null, thigh: 0 };
+    if (seen.length === 0) return { problem: null, kneeScore: 0 };
     const bottom = seen.reduce((low, s) => (s.shoulderY > low.shoulderY ? s : low));
-    const all = seen.filter((s) => s.ms >= bottom.ms - BEFORE_BOTTOM_MS);
-
-    // At the bottom the head hides the legs, so measure them in the upper half of the movement.
-    const ys = all.map((s) => s.shoulderY);
-    const halfway = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const up = all.filter((s) => s.shoulderY <= halfway);
-    const thigh = median(up.map((s) => s.thigh));
-    const shin = median(up.map((s) => s.shin));
+    const since = (ms: number) => seen.filter((s) => s.ms >= bottom.ms - ms);
+    const all = since(BEFORE_BOTTOM_MS);
+    const thigh = median(upperHalf(all).map((s) => s.thigh));
+    const kneeScore = percentile(
+      upperHalf(since(KNEES_BEFORE_BOTTOM_MS)).map((s) => s.thigh - s.shin + s.bend / BEND_DEGREES_PER_POINT),
+      KNEES_PERCENTILE,
+    );
 
     const problem =
       median(all.map((s) => s.feetY)) > FEET_IN_PICTURE_MAX
         ? "legs_hidden"
-        : thigh - shin > KNEES_THIGH_MINUS_SHIN
+        : kneeScore > KNEES_SCORE
           ? "knees"
           : thigh > STANDING_THIGH
             ? "standing"
             : follow(all, (s) => s.feetY) > FEET_FOLLOW_MAX
               ? "phone_moved"
               : null;
-    return { problem, thigh };
+    return { problem, kneeScore };
   }
 
   reset() {
