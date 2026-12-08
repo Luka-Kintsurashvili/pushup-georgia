@@ -98,13 +98,12 @@ export default function CharacterCard({
               >
                 <CapePicture cape={c.key} className={"h-24 w-24 " + (has ? "" : "opacity-45")} />
                 <span className="mt-1 text-[13px] font-bold leading-tight">{c.ka}</span>
-                <span className={"mt-0.5 text-[11px] leading-tight " + (has ? "text-success" : "text-muted")}>{has ? "გახსნილია" : (c.key === "fire" && challenges?.fire) || (c.key === "stars" && challenges?.cosmos) ? "მოიგე ჩელენჯი" : c.how}</span>
+                <span className={"mt-0.5 text-[11px] leading-tight " + (has ? "text-success" : "text-muted")}>{has ? "გახსნილია" : c.key === "fire" && challenges?.fire ? "მოიგე ჩელენჯი" : c.how}</span>
               </button>
             );
           })}
         </div>
-        {/* The challenge card says it once there are challenges. */}
-        {!challenges?.fire && !challenges?.cosmos && (
+        {!challenges?.fire && (
           <p className="mt-2 text-sm leading-snug text-muted">
             <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ მომავალ ჩელენჯებში მოიგებ.
           </p>

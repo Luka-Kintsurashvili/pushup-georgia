@@ -35,7 +35,7 @@ export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<My
   { key: "silver", ka: "ვერცხლის", how: "მოუგე რთულ ბოტს", earned: (s) => s.bot_wins.hard > 0 },
   { key: "gold", ka: "ოქროს", how: "50 მოგება", earned: (s) => s.wins >= 50 },
   { key: "fire", ka: "ცეცხლის", how: "მომავალი ჩელენჯისთვის", earned: (_, c) => c?.fire?.won ?? false },
-  { key: "stars", ka: "კოსმოსის", how: "მომავალი ჩელენჯისთვის", earned: (_, c) => c?.cosmos?.won ?? false },
+  { key: "stars", ka: "კოსმოსის", how: "მომავალი ჩელენჯისთვის", earned: () => false },
 ];
 
 /** The same colours as in the videos. */

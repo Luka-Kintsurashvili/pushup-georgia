@@ -2,9 +2,9 @@ import { requireProfile } from "@/lib/supabase/getProfile";
 import { REGIONS, type RegionKey } from "@/lib/regions";
 import type { MyStats as Stats } from "@/lib/myStats";
 import { mergeRegionStats, type RegionStatRow } from "@/lib/leaderboard";
+import FireChallenge from "@/components/FireChallenge";
 import GeorgiaMap from "@/components/GeorgiaMap";
 import { BottomNav, TopBar } from "@/components/AppNav";
-import ChallengesCard from "@/components/ChallengesCard";
 import CharacterCard from "@/components/CharacterCard";
 import MyStats from "@/components/MyStats";
 import OpenInBrowser from "@/components/OpenInBrowser";
@@ -72,7 +72,7 @@ export default async function WorkoutHubPage() {
           <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} />
         )}
 
-        {challenges && <ChallengesCard challenges={challenges} />}
+        {challenges?.fire && <FireChallenge day={challenges.day} fire={challenges.fire} />}
 
         {mine && <MyStats stats={mine as Stats} />}
 
