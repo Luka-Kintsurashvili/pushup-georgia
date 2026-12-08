@@ -11,14 +11,13 @@ import PreloadBattle from "@/components/PreloadBattle";
 import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 import { REGION_COLORS } from "@/lib/character";
-import { isTester } from "@/lib/testers";
 
 export const instant = false;
 
 const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 
 export default async function WorkoutHubPage() {
-  const { supabase, profile, userId } = await requireProfile();
+  const { supabase, profile } = await requireProfile();
 
   const [{ data: allRows }, { data: mine }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
@@ -63,8 +62,7 @@ export default async function WorkoutHubPage() {
           <GeorgiaMap stats={stats} myRegion={myRegion} />
         </section>
 
-        {/* Testers only for now. */}
-        {mine && isTester(userId) && (
+        {mine && (
           <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} />
         )}
 

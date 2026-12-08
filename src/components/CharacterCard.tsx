@@ -100,6 +100,9 @@ export default function CharacterCard({
             );
           })}
         </div>
+        <p className="mt-2 text-sm leading-snug text-muted">
+          <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ მომავალ ჩელენჯებში მოიგებ.
+        </p>
       </div>
     </section>
   );
