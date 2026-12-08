@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { CapeKey } from "@/lib/character";
 
 /** top, middle and bottom colour; trim along the hem; how the hem is cut; what makes the rare ones special. */
-const LOOKS: Record<CapeKey, { cloth: [string, string, string]; trim?: string; hem: "torn" | "wave" | "flame"; sign?: string; glow?: string }> = {
+export const LOOKS: Record<CapeKey, { cloth: [string, string, string]; trim?: string; hem: "torn" | "wave" | "flame"; sign?: string; glow?: string }> = {
   plain: { cloth: ["#7d7a74", "#5f5c57", "#45433f"], hem: "torn" },
   red: { cloth: ["#f0343d", "#c01822", "#7d0d15"], hem: "wave" },
   blue: { cloth: ["#4b8dff", "#2257d6", "#12307f"], trim: "#dbe7ff", hem: "wave" },

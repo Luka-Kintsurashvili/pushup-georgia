@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Character from "@/components/Character";
 import OpponentFigure, { type PoseName } from "@/components/OpponentFigure";
+import type { Look } from "@/lib/look";
 
 export type StagePhase = "waiting" | "fighting" | "done";
 
 /**
- * The opponent's side of the battle: a 2D athlete who stands while you set
- * up, drops into a plank when the battle starts, does a push-up for every
- * rep they score, and stands back up (or celebrates) at the end.
+ * The opponent's side of the battle: their character, as big as they have made
+ * it and in their cape. It faces you while you set up, drops into a plank when
+ * the battle starts, does a push-up for every rep they score, and stands back
+ * up (or celebrates) at the end.
  */
 export default function OpponentStage({
   phase,
@@ -17,6 +20,9 @@ export default function OpponentStage({
   label,
   reps,
   won,
+  look,
+  color,
+  aside = false,
   children,
 }: {
   phase: StagePhase;
@@ -27,6 +33,10 @@ export default function OpponentStage({
   label: { ka: string; en: string };
   reps?: number;
   won?: boolean;
+  look: Look;
+  color: string;
+  /** Step to the left, to make room for the countdown. */
+  aside?: boolean;
   children?: React.ReactNode;
 }) {
   const [pose, setPose] = useState<PoseName>("stand");
@@ -94,7 +104,7 @@ export default function OpponentStage({
     else schedule(go, 820);
   }, [trigger, phase, repIntervalMs]);
 
-  const shownReps = reps;
+  const shownReps = phase === "waiting" ? undefined : reps;
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-[#1d1a10] via-[#0f0e0a] to-black">
@@ -114,8 +124,18 @@ export default function OpponentStage({
           </div>
         )}
       </div>
-      <div className="relative min-h-0 flex-1 px-4 pb-2">
-        <OpponentFigure pose={pose} durationMs={duration} />
+      {/* A plank is low and wide: it may go behind the name, so it stays big on small phones. */}
+      <div className={phase === "waiting" ? "relative min-h-0 flex-1 px-4 pb-2" : "absolute inset-x-4 bottom-2 top-[28%]"}>
+        {phase === "waiting" ? (
+          <Character
+            level={look.level}
+            color={color}
+            cape={look.cape}
+            className={"h-full max-h-full w-full transition-transform duration-500 " + (aside ? "-translate-x-[22%]" : "")}
+          />
+        ) : (
+          <OpponentFigure pose={pose} durationMs={duration} look={look} color={color} />
+        )}
       </div>
       {phase === "waiting" && (
         <p className="relative pb-3 text-center text-[11px] font-semibold text-muted">ელოდება დაწყებას… · Waiting to start</p>

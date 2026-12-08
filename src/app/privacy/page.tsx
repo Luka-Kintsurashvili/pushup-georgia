@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandLockup } from "@/components/Brand";
 
-export const metadata: Metadata = { title: "კონფიდენციალურობა / Privacy", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = { title: "კონფიდენციალურობა / Privacy", alternates: { canonical: "/privacy" }, robots: { index: false } };
 
 const CONTACT_EMAIL = "aizidege@googlegroups.com";
 

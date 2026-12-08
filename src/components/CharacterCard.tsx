@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { CapePicture } from "@/components/Cape";
 import Character from "@/components/Character";
 import { CAPES, LEVELS, levelFor, type CapeKey } from "@/lib/character";
 import type { Challenges } from "@/lib/challenges";
+import { saveLook } from "@/lib/look";
 import type { MyStats } from "@/lib/myStats";
 
 const SAVED = "aizide-cape";
@@ -33,7 +34,10 @@ export default function CharacterCard({
   const [picked, setPicked] = useState<CapeKey | null>(null);
   const [back, setBack] = useState(false);
   // The best cape the player has, until they choose another one.
-  const cape = picked ?? earned.find((k) => k === saved) ?? earned.at(-1);
+  const cape = picked ?? earned.find((k) => k === saved) ?? earned.at(-1) ?? "plain";
+
+  // What the opponent will see in the next battle.
+  useEffect(() => saveLook({ level: mine.level, cape }), [mine.level, cape]);
 
   function pick(key: CapeKey) {
     setPicked(key);

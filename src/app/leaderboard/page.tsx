@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   title: "რეგიონების რეიტინგი",
   description: "რომელი რეგიონია პირველი აჯიმანიაში? ნახე დღევანდელი, კვირის და საერთო რეიტინგი.",
   alternates: { canonical: "/leaderboard" },
+  robots: { index: false }, // Only the home page should come up in Google.
 };
 
 export const instant = false;

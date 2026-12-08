@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "რეგისტრაცია",
   description: "აირჩიე შენი რეგიონი და იბრძოლე მისთვის. ყოველი აჯიმანია ქულაა.",
   alternates: { canonical: "/signup" },
+  robots: { index: false }, // Only the home page should come up in Google.
 };
 
 export default function SignupPage() {

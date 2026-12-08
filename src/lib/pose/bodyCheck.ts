@@ -30,11 +30,10 @@ const STANDING_THIGH = 0.55;
 /**
  * On the knees two things show, each too weakly to trust alone: the thighs look longer than
  * the shins, and the knees are bent (from the model's 3D guess). `kneeScore` adds them up.
- * Recordings of one person, at 30, 15 and 10 pictures a second: on the toes up to 0.60,
- * on the knees mostly over 0.7. Set just above the toes: refusing a real push-up is worse
- * than missing a knee one.
+ * Recordings of one person: on the toes 0.4 (95% up to 0.60), on the knees 1.3 (95% over 0.65).
+ * Other people's phones are shakier, so one high score proves nothing: see `Habit`.
  */
-const KNEES_SCORE = 0.63;
+const KNEES_SCORE = 0.66;
 const BEND_DEGREES_PER_POINT = 50;
 /**
  * The knees show best while the player is still, arms straight, before going down, and blur
@@ -47,6 +46,12 @@ const KNEES_PERCENTILE = 0.65;
 const FEET_FOLLOW_MAX = 0.6;
 /** Feet lower than this (1 = bottom edge) are cut off. The model then invents the legs, so nothing can be judged. */
 const FEET_IN_PICTURE_MAX = 0.98;
+/**
+ * A push-up is refused only if most of the last few look wrong too. When each one was judged
+ * alone, about half of the battles done on the toes had a push-up refused as "knees"
+ * (306 battles, December 2026); this way about 1 in 10. All on the knees: 1 to 3 of 15 count.
+ */
+const HABIT_LENGTH = 5;
 const WINDOW_MS = 2500;
 /** Judge from this long before the lowest point, so getting down into position isn't part of the push-up. */
 const BEFORE_BOTTOM_MS = 700;
@@ -138,8 +143,25 @@ export function feetInPicture(landmarks: Point[]): boolean {
   return middle(landmarks, LANDMARK.LEFT_ANKLE, LANDMARK.RIGHT_ANKLE).y <= FEET_IN_PICTURE_MAX;
 }
 
+/** Remembers one measurement of the last push-ups, and tells if going over the limit is a habit. */
+class Habit {
+  /** Starts with one good push-up, so the first is forgiven: players often come straight up from their knees. */
+  private recent = [0];
+
+  constructor(private limit: number) {}
+
+  isOver(value: number): boolean {
+    this.recent = [...this.recent, value].slice(-HABIT_LENGTH);
+    const sorted = [...this.recent].sort((a, b) => a - b);
+    return value > this.limit && sorted[(sorted.length - 1) >> 1] > this.limit;
+  }
+}
+
+/** Make a new one for every battle. */
 export class LegCheck {
   private samples: Sample[] = [];
+  private knees = new Habit(KNEES_SCORE);
+  private feetFollow = new Habit(FEET_FOLLOW_MAX);
 
   /** Feed every frame the rep counter gets. `world` is the same body in 3D, in metres. */
   update(landmarks: Point[], world: Point[], aspect: number, nowMs: number) {
@@ -172,19 +194,14 @@ export class LegCheck {
       KNEES_PERCENTILE,
     );
 
-    const problem =
-      median(all.map((s) => s.feetY)) > FEET_IN_PICTURE_MAX
-        ? "legs_hidden"
-        : kneeScore > KNEES_SCORE
-          ? "knees"
-          : thigh > STANDING_THIGH
-            ? "standing"
-            : follow(all, (s) => s.feetY) > FEET_FOLLOW_MAX
-              ? "phone_moved"
-              : null;
+    if (median(all.map((s) => s.feetY)) > FEET_IN_PICTURE_MAX) return { problem: "legs_hidden", kneeScore };
+    const onKnees = this.knees.isOver(kneeScore);
+    const phoneMoves = this.feetFollow.isOver(follow(all, (s) => s.feetY));
+    const problem = onKnees ? "knees" : thigh > STANDING_THIGH ? "standing" : phoneMoves ? "phone_moved" : null;
     return { problem, kneeScore };
   }
 
+  /** The body was out of sight: forget the unfinished push-up, but not the ones before it. */
   reset() {
     this.samples = [];
   }

@@ -2,14 +2,14 @@ import { useId } from "react";
 import Cape, { CapeShoulders } from "@/components/Cape";
 import { LEVELS, type CapeKey } from "@/lib/character";
 
-type Pt = [number, number];
-const f = (x: number) => Math.round(x * 100) / 100;
+export type Pt = [number, number];
+export const f = (x: number) => Math.round(x * 100) / 100;
 
 /** Sizes of the thin beginner and of the 100 000 push-up giant. Every level is one equal step between them. */
 const THIN = { size: 0.86, joint: 15.5, delt: 4.6, arm: 3.7, elbow: 3.1, fore: 3.5, wrist: 2.5, hand: 3.8, chest: 14.5, waist: 10.5, hip: 12, thigh: 5.6, knee: 4.1, calf: 4.3, ankle: 2.9, neck: 3.8, trap: 0, out: 4 };
 const GIANT = { size: 1.07, joint: 50, delt: 23, arm: 20, elbow: 12.5, fore: 16, wrist: 8.5, hand: 9.5, chest: 53, waist: 31, hip: 32, thigh: 20.5, knee: 12.5, calf: 15.5, ankle: 8.5, neck: 15.5, trap: 15, out: 23 };
 
-function bodyFor(level: number) {
+export function bodyFor(level: number) {
   const t = (Math.min(Math.max(level, 1), LEVELS.length) - 1) / (LEVELS.length - 1);
   const b = { ...THIN };
   for (const k of Object.keys(THIN) as (keyof typeof THIN)[]) b[k] = f(THIN[k] + (GIANT[k] - THIN[k]) * t);
@@ -17,7 +17,7 @@ function bodyFor(level: number) {
 }
 
 /** Outline of a limb that is ra thick at a and rb thick at b. */
-function limb(a: Pt, ra: number, b: Pt, rb: number) {
+export function limb(a: Pt, ra: number, b: Pt, rb: number) {
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
   const phi = Math.acos(Math.max(-1, Math.min(1, (ra - rb) / Math.hypot(b[0] - a[0], b[1] - a[1]))));
   const at = (c: Pt, r: number, t: number) => `${f(c[0] + r * Math.cos(t))} ${f(c[1] + r * Math.sin(t))}`;
@@ -29,11 +29,11 @@ function limb(a: Pt, ra: number, b: Pt, rb: number) {
 const between = (a: Pt, b: Pt, k: number): Pt => [f(a[0] + (b[0] - a[0]) * k), f(a[1] + (b[1] - a[1]) * k)];
 
 /** Several shapes drawn as one, with a single line of light around all of them. */
-function Part({ d, fill, edge }: { d: string[]; fill: string; edge: string }) {
+export function Part({ d, fill, edge, line = 3.2 }: { d: string[]; fill: string; edge: string; line?: number }) {
   return (
     <>
       {d.map((p, i) => (
-        <path key={`e${i}`} d={p} fill={edge} stroke={edge} strokeWidth="3.2" strokeLinejoin="round" />
+        <path key={`e${i}`} d={p} fill={edge} stroke={edge} strokeWidth={line} strokeLinejoin="round" />
       ))}
       {d.map((p, i) => (
         <path key={i} d={p} fill={fill} />

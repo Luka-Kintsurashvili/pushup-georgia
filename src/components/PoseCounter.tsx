@@ -11,6 +11,7 @@ import { loadPoseLandmarker } from "@/lib/pose/poseModel";
 import { createClient } from "@/lib/supabase/client";
 import { BoltIcon, CameraIcon, PhoneStandIcon, TimerIcon } from "@/components/icons";
 import OpponentStage from "@/components/DuelStage";
+import { BEGINNER, BOT_LOOKS, lookColor } from "@/lib/look";
 import DepthMeter from "@/components/DepthMeter";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import { PhoneGuide, phoneGuideSeen, SetupLights } from "@/components/PhoneSetup";
@@ -425,7 +426,7 @@ export default function PoseCounter({
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
     depthCounterRef.current.reset();
-    legCheckRef.current.reset();
+    legCheckRef.current = new LegCheck();
     statsRef.current = new BattleStats();
     lastBodyMsRef.current = -Infinity;
     elbowSmoothRef.current.reset();
@@ -627,6 +628,9 @@ export default function PoseCounter({
                   : oppLabel
               }
               reps={rivalReps ?? undefined}
+              look={botDifficulty ? BOT_LOOKS[botDifficulty] : (mm.theirLook ?? BEGINNER)}
+              color={lookColor(opp?.region)}
+              aside={phase === "countdown"}
             />
 
             {searching && phase === "calibration" && (
@@ -683,13 +687,13 @@ export default function PoseCounter({
             )}
 
             {phase === "countdown" && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl bg-black/55 backdrop-blur-[2px]">
+              <div className="absolute inset-y-0 right-0 z-10 flex w-1/2 flex-col items-center justify-center gap-2 rounded-r-2xl bg-gradient-to-l from-black/60 to-transparent pr-2">
                 {matchMode && opp?.name && (
-                  <div className="rise-in text-center">
-                    <p className="eyebrow text-success">მოწინააღმდეგე ნაპოვნია · Match found</p>
-                    <p className="mt-1 text-xl font-extrabold text-gold">{opp.name}</p>
-                    <p className="text-xs text-muted">{regionKa(opp.region)}</p>
-                  </div>
+                  <p className="rise-in text-center text-xs font-bold leading-snug text-success">
+                    მოწინააღმდეგე ნაპოვნია
+                    <br />
+                    Match found
+                  </p>
                 )}
                 <span
                   key={countdown}

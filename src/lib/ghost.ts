@@ -1,6 +1,7 @@
 import type { Match } from "@/lib/match";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
 import { REGIONS } from "@/lib/regions";
+import type { Look } from "@/lib/look";
 
 /**
  * A made-up opponent for when nobody is online. It lives only on this phone:
@@ -18,9 +19,18 @@ const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list
 
 export type Ghost = {
   match: Match;
+  look: Look;
   /** When each of its push-ups lands, in ms after the battle starts. */
   repAtMs: number[];
 };
+
+/** Like the real players of December 2026: most of them are still at the first level. */
+const LOOKS: Look[] = [
+  { level: 1, cape: "plain" },
+  { level: 1, cape: "plain" },
+  { level: 1, cape: "red" },
+  { level: 2, cape: "red" },
+];
 
 /** Reps that start quick and slow down as the arms tire, with uneven gaps. */
 function repSchedule(total: number): number[] {
@@ -38,6 +48,7 @@ export function makeGhost(myRegion: string): Ghost {
   const now = Date.now();
   return {
     repAtMs: repSchedule(total),
+    look: pick(LOOKS),
     match: {
       id: "ghost",
       status: "matched",

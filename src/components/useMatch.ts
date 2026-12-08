@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { clockOffsetMs, matchApi, type Match } from "@/lib/match";
 import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
 import { makeGhost, type Ghost } from "@/lib/ghost";
+import { parseLook, savedLook, type Look } from "@/lib/look";
 
 export type QueueState = "idle" | "searching" | "matched" | "error";
 
@@ -18,7 +19,8 @@ const MAX_REPS = 46;
  * Real 1v1 matchmaking. While searching it calls find_match every ~2s (that
  * call is also the "I'm still here" heartbeat). Once paired the two phones
  * send each other their reps directly (broadcast, so the database does nothing;
- * following the row with postgres_changes was half of its work). That is only
+ * following the row with postgres_changes was half of its work), and once what
+ * their characters look like. That is only
  * for the screen: reps are also reported to the server, which decides the
  * result, and it polls when there was no news for a while. If nobody turns up,
  * playGhost() swaps in a made-up opponent that behaves like a real match.
@@ -31,6 +33,7 @@ export function useMatch() {
   const [searchStartedAt, setSearchStartedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [theirLook, setTheirLook] = useState<Look | null>(null);
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -71,7 +74,7 @@ export function useMatch() {
   }, [supabase]);
 
   /** Tell the opponent's phone. Never waits and may get lost: the server has it too. */
-  const tell = useCallback((event: "reps" | "done", payload: { reps?: number } = {}) => {
+  const tell = useCallback((event: "reps" | "done" | "look", payload: object = {}) => {
     if (joinedRef.current) channelRef.current?.send({ type: "broadcast", event, payload }).catch(() => {});
   }, []);
 
@@ -96,13 +99,21 @@ export function useMatch() {
           nextPollAt.current = Math.max(nextPollAt.current, Date.now() + POLL_AFTER_MS);
           setMatch((prev) => (prev?.id === m.id && prev.status === "matched" && prev[theirs] < reps ? { ...prev, [theirs]: reps } : prev));
         })
+        // Whoever joins last asks; the other one has missed nothing then.
+        .on("broadcast", { event: "look" }, ({ payload }) => {
+          const look = parseLook(payload);
+          if (look) setTheirLook(look);
+          if (payload?.ask === true) tell("look", savedLook());
+        })
         // They saved their final score: the result may be ready.
         .on("broadcast", { event: "done" }, () => {
           nextPollAt.current = 0;
         });
       channelRef.current = channel;
       channel.subscribe((status) => {
-        if (channelRef.current === channel) joinedRef.current = status === "SUBSCRIBED";
+        if (channelRef.current !== channel) return;
+        joinedRef.current = status === "SUBSCRIBED";
+        if (joinedRef.current) tell("look", { ...savedLook(), ask: true });
       });
       pollTimer.current = setInterval(async () => {
         if (!matchIdRef.current || Date.now() < nextPollAt.current) return;
@@ -116,7 +127,7 @@ export function useMatch() {
         }
       }, 200);
     },
-    [apply, stopFollowing, supabase]
+    [apply, stopFollowing, supabase, tell]
   );
 
   const search = useCallback(() => {
@@ -125,6 +136,7 @@ export function useMatch() {
     setError(null);
     setMatch(null);
     setGhost(null);
+    setTheirLook(null);
     leavingRef.current = false;
     matchIdRef.current = null;
     reportState.current = { inflight: false, want: 0, sent: 0 };
@@ -198,6 +210,7 @@ export function useMatch() {
       ghostBattle.current = startBattle();
       setOffsetMs(0);
       setGhost(g);
+      setTheirLook(g.look);
       setMatch(g.match);
       setQueueBoth("matched");
     },
@@ -290,5 +303,5 @@ export function useMatch() {
     };
   }, [stopFollowing, stopSearching, supabase]);
 
-  return { queue, match, offsetMs, searchStartedAt, error, ghost, search, cancel, playGhost, reportReps, finish };
+  return { queue, match, offsetMs, searchStartedAt, error, ghost, theirLook, search, cancel, playGhost, reportReps, finish };
 }

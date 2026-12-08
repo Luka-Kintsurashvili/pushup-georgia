@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "შესვლა",
   description: "შედი აიზიდეში და გააგრძელე ბრძოლა შენი რეგიონისთვის.",
   alternates: { canonical: "/login" },
+  robots: { index: false }, // Only the home page should come up in Google.
 };
 
 export default function LoginPage() {
