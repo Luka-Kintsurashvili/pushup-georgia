@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     "აიზიდე (aizide.ge, aizidege): გააკეთე აჯიმანია, კამერა დაითვლის და ქულა შენს რეგიონს მიემატება. იბრძოლე შენი რეგიონისთვის!",
   openGraph: { type: "website", siteName: "aizide.ge", locale: "ka_GE" },
   twitter: { card: "summary_large_image" },
-  verification: { google: "Br20eQMuypDSWtwmi6cfPUdvFlanmouGY1r0TaHtG8I" }, // Google Search Console
+  verification: { google: ["Br20eQMuypDSWtwmi6cfPUdvFlanmouGY1r0TaHtG8I", "EYhiT64KAZmpjZw0dfmygO-2b1pOXb-IesdfJmG9hCM"] }, // Google Search Console
 };
 
 export const viewport: Viewport = {
