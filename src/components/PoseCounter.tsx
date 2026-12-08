@@ -47,7 +47,7 @@ type Phase =
   | "finished"
   | "error";
 
-/** Why a push-up was refused (only shown while the body check is being tested). */
+/** Why a push-up was refused. */
 const BODY_PROBLEMS: Record<BodyProblem, string> = {
   legs_hidden: "არ ჩაითვალა: ფეხები არ ჩანს · Not counted: can't see your feet",
   knees: "არ ჩაითვალა: მუხლებზე დგახარ · Not counted: you're on your knees",
@@ -108,15 +108,18 @@ export default function PoseCounter({
   botDifficulty = null,
   checkBody = false,
   phoneSetup = false,
+  showTestNumbers = false,
 }: {
   region: string;
   regionLabel: string;
   autoStart?: boolean;
   botDifficulty?: BotDifficulty | null;
-  /** Count by real depth instead of hands, and refuse knees, standing and a moving phone. Testers only for now. */
+  /** Count by real depth instead of hands, and refuse knees, standing and a moving phone. Off = the old counter, kept to switch back quickly. */
   checkBody?: boolean;
-  /** Teach leaning the phone on a wall, and check its angle while setting up. Testers only for now. */
+  /** Teach leaning the phone on a wall, and check its angle while setting up. */
   phoneSetup?: boolean;
+  /** Show the measured angle and knee score while counting. Testers only. */
+  showTestNumbers?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -769,7 +772,7 @@ export default function PoseCounter({
                 +1
               </span>
             )}
-            {checkBody && phase === "counting" && (
+            {showTestNumbers && phase === "counting" && (
               <span className="tabular absolute left-2 top-9 rounded-lg bg-black/70 px-2 py-1 text-[11px] font-bold leading-tight">
                 ტესტი · არ ჩაითვალა: {refused}
                 {tilt.state === "on" && <span className="block font-medium text-muted">კუთხე · Angle {tilt.lean}°</span>}
@@ -932,9 +935,9 @@ export default function PoseCounter({
           <p className="relative text-sm text-muted">
             აჯიმანია · push-ups · {elapsedS} წმ
           </p>
-          {checkBody && (
+          {refused > 0 && (
             <p className="relative text-xs text-gold">
-              ტესტი: არ ჩაითვალა {refused} · Test: {refused} refused
+              არ ჩაითვალა: {refused} · Not counted: {refused}
             </p>
           )}
 
