@@ -42,27 +42,25 @@ function Part({ d, fill, edge }: { d: string[]; fill: string; edge: string }) {
   );
 }
 
-/** The player's character, from the front or from behind. `locked` draws only a dark shape. */
+/** The player's character, from the front or from behind. */
 export default function Character({
   level,
   color,
   cape = null,
   back = false,
-  locked = false,
   className,
 }: {
   level: number;
   color: string;
   cape?: CapeKey | null;
   back?: boolean;
-  locked?: boolean;
   className?: string;
 }) {
   const id = useId();
   const b = bodyFor(level);
-  const fill = locked ? "#20202d" : `url(#${id}-body)`;
-  const edge = locked ? "#4a4a5e" : `color-mix(in srgb, ${color} ${f(45 + b.t * 30)}%, #ffffff)`;
-  const cloth = locked ? "#20202d" : `color-mix(in srgb, ${color} 26%, #0b0b12)`;
+  const fill = `url(#${id}-body)`;
+  const edge = `color-mix(in srgb, ${color} ${f(45 + b.t * 30)}%, #ffffff)`;
+  const cloth = `color-mix(in srgb, ${color} 26%, #0b0b12)`;
   const half = f(b.joint + b.delt * 0.35);
 
   const sides = [-1, 1].map((s) => {
@@ -125,13 +123,13 @@ export default function Character({
           <stop offset="1" stopColor={color} stopOpacity="0" />
         </radialGradient>
       </defs>
-      {!locked && <circle cy="120" r="118" fill={`url(#${id}-halo)`} />}
+      <circle cy="120" r="118" fill={`url(#${id}-halo)`} />
       <ellipse cy="226" rx={b.hip + 30} ry="6" fill="#000" opacity=".5" />
 
       <g transform={`translate(0 ${f(224 * (1 - b.size))}) scale(${b.size})`}>
-        <g className={locked ? undefined : "char-breathe"}>
+        <g className="char-breathe">
           {cape && !back && <Cape cape={cape} half={half} />}
-          <g style={locked ? undefined : { filter: `drop-shadow(0 0 ${f(1.5 + b.t * 5)}px ${color})` }}>
+          <g style={{ filter: `drop-shadow(0 0 ${f(1.5 + b.t * 5)}px ${color})` }}>
             {sides.map((x) => (
               <g key={x.s}>
                 <Part d={x.leg} fill={fill} edge={edge} />
@@ -140,7 +138,7 @@ export default function Character({
             ))}
             <Part d={[torso]} fill={fill} edge={edge} />
             <Part d={[sides[0].short, sides[1].short]} fill={cloth} edge={edge} />
-            {!locked && !back && muscle > 0 && (
+            {!back && muscle > 0 && (
               <g fill="none" stroke={edge} strokeWidth="1.4" strokeLinecap="round" opacity={f(muscle * 0.7)}>
                 <path d={`M0 82V130M${f(-b.chest * 0.78)} 94Q${f(-b.chest * 0.42)} ${f(101 + b.t * 7)} 0 ${f(98 + b.t * 3)}Q${f(b.chest * 0.42)} ${f(101 + b.t * 7)} ${f(b.chest * 0.78)} 94`} />
                 <path d={[109, 116.5, 124].map((y) => `M${f(-b.waist * 0.6)} ${y}Q0 ${y + 2.5} ${f(b.waist * 0.6)} ${y}`).join("")} />
@@ -149,7 +147,7 @@ export default function Character({
             {sides.map((x) => (
               <g key={x.s}>
                 <Part d={x.arm} fill={fill} edge={edge} />
-                {!locked && muscle > 0 && <path d={x.cuts} fill="none" stroke={edge} strokeWidth="1.4" strokeLinecap="round" opacity={f(muscle * 0.6)} />}
+                {muscle > 0 && <path d={x.cuts} fill="none" stroke={edge} strokeWidth="1.4" strokeLinecap="round" opacity={f(muscle * 0.6)} />}
               </g>
             ))}
           </g>
@@ -159,7 +157,7 @@ export default function Character({
           {!back && (
             <>
               <Part d={[helmet]} fill={cloth} edge={edge} />
-              {!locked && <path d="M-9.5 49L-3 51.5L-8.5 52.3ZM9.5 49L3 51.5L8.5 52.3Z" fill="#fff" />}
+              <path d="M-9.5 49L-3 51.5L-8.5 52.3ZM9.5 49L3 51.5L8.5 52.3Z" fill="#fff" />
             </>
           )}
         </g>

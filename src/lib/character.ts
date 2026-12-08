@@ -25,17 +25,17 @@ export function levelFor(total: number) {
 }
 
 export type CapeKey = "plain" | "red" | "blue" | "silver" | "gold" | "fire" | "stars";
-type Done = Pick<MyStats, "battles" | "wins" | "best" | "best_day">;
 
 /** Capes, from the most common to the rarest. */
-export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Done) => boolean }[] = [
-  { key: "plain", ka: "უბრალო", how: "პირველი ბრძოლა", earned: (s) => s.battles > 0 },
-  { key: "red", ka: "წითელი", how: "პირველი მოგება", earned: (s) => s.wins >= 1 },
-  { key: "blue", ka: "ლურჯი", how: "30 ერთ ბრძოლაში", earned: (s) => s.best >= 30 },
-  { key: "silver", ka: "ვერცხლის", how: "100 ერთ დღეში", earned: (s) => s.best_day >= 100 },
-  { key: "gold", ka: "ოქროს", how: "40 ერთ ბრძოლაში", earned: (s) => s.best >= 40 },
-  { key: "fire", ka: "ცეცხლის", how: "500 ერთ დღეში", earned: (s) => s.best_day >= 500 },
-  { key: "stars", ka: "კოსმოსის", how: "25 მოგება", earned: (s) => s.wins >= 25 },
+export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<MyStats, "wins" | "bot_wins">) => boolean }[] = [
+  { key: "plain", ka: "უბრალო", how: "ყველას აქვს", earned: () => true },
+  { key: "red", ka: "წითელი", how: "მოუგე ადვილ ბოტს", earned: (s) => (s.bot_wins?.easy ?? 0) > 0 },
+  { key: "blue", ka: "ლურჯი", how: "მოუგე საშუალო ბოტს", earned: (s) => (s.bot_wins?.medium ?? 0) > 0 },
+  { key: "silver", ka: "ვერცხლის", how: "მოუგე რთულ ბოტს", earned: (s) => (s.bot_wins?.hard ?? 0) > 0 },
+  { key: "gold", ka: "ოქროს", how: "50 მოგება", earned: (s) => s.wins >= 50 },
+  // Nobody can earn these yet.
+  { key: "fire", ka: "ცეცხლის", how: "მომავალი ჩელენჯისთვის", earned: () => false },
+  { key: "stars", ka: "კოსმოსის", how: "მომავალი ჩელენჯისთვის", earned: () => false },
 ];
 
 /** The same colours as in the videos. */
