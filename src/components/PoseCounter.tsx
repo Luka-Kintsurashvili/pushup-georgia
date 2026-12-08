@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PoseLandmarker, DrawingUtils, type NormalizedLandmark } from "@mediapipe/tasks-vision";
 import { upperBodyReading, RollingAverage } from "@/lib/pose/angles";
 import { RepCounter } from "@/lib/pose/repCounter";
+import { BattleStats } from "@/lib/pose/battleStats";
 import { BODY_GAP_MS, feetInPicture, LegCheck, readBody, type BodyProblem, type BodyVerdict } from "@/lib/pose/bodyCheck";
 import { DepthCounter, TARGET_DEPTH } from "@/lib/pose/depthCounter";
 import { loadPoseLandmarker } from "@/lib/pose/poseModel";
@@ -132,6 +133,8 @@ export default function PoseCounter({
   const repCounterRef = useRef(new RepCounter());
   const depthCounterRef = useRef(new DepthCounter());
   const legCheckRef = useRef(new LegCheck());
+  const statsRef = useRef(new BattleStats());
+  const aspectRef = useRef(0);
   /** Last frame where the body was readable, so a blurry frame or two doesn't throw a push-up away. */
   const lastBodyMsRef = useRef(-Infinity);
   const elbowSmoothRef = useRef(new RollingAverage(3));
@@ -318,6 +321,8 @@ export default function PoseCounter({
         setBodyVisible(status !== "not_visible" && feetInPicture(landmarks));
       } else if (phase === "counting") {
         const now = performance.now();
+        aspectRef.current = aspect;
+        statsRef.current.frame(status, feetInPicture(landmarks));
         if (status !== "ok" || !frame) {
           if (now - lastBodyMsRef.current > BODY_GAP_MS) {
             postureOkRef.current = false;
@@ -332,11 +337,13 @@ export default function PoseCounter({
           postureOkRef.current = true;
           legCheckRef.current.update(landmarks, world, aspect, now);
           const result = depthCounterRef.current.update(frame, now);
+          statsRef.current.depth(result.depth);
           setDepth(result.depth);
           setRepPhase(result.state);
           setHint("");
           if (result.repJustCounted) {
             const verdict = legCheckRef.current.judge();
+            statsRef.current.verdict(verdict);
             setLastVerdict(verdict);
             if (verdict.problem) {
               setRefused((n) => n + 1);
@@ -388,11 +395,14 @@ export default function PoseCounter({
       }
     } else if (phase === "calibration") {
       setBodyVisible(false);
-    } else if (phase === "counting" && performance.now() - lastBodyMsRef.current > BODY_GAP_MS) {
+    } else if (phase === "counting") {
+      statsRef.current.frame("nobody");
       // Without the body check lastBodyMsRef is never set, so this always starts over.
-      repCounterRef.current.interrupt();
-      depthCounterRef.current.interrupt();
-      legCheckRef.current.reset();
+      if (performance.now() - lastBodyMsRef.current > BODY_GAP_MS) {
+        repCounterRef.current.interrupt();
+        depthCounterRef.current.interrupt();
+        legCheckRef.current.reset();
+      }
     }
 
     rafRef.current = requestAnimationFrame(() => detectLoopRef.current());
@@ -416,6 +426,7 @@ export default function PoseCounter({
     repCounterRef.current.reset();
     depthCounterRef.current.reset();
     legCheckRef.current.reset();
+    statsRef.current = new BattleStats();
     lastBodyMsRef.current = -Infinity;
     elbowSmoothRef.current.reset();
     repTimesRef.current = [];
@@ -519,6 +530,10 @@ export default function PoseCounter({
   async function finish() {
     if (finishingRef.current) return;
     finishingRef.current = true;
+    if (checkBody) {
+      const seconds = (performance.now() - startTimeRef.current) / 1000;
+      statsRef.current.send(repTimesRef.current.length, seconds, matchMode ? "match" : "bot", tilt.state === "on" ? tilt.lean : null, aspectRef.current);
+    }
     stopCamera();
     setPhase("finished");
     await saveScore();
