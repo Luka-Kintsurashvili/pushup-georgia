@@ -48,6 +48,7 @@ export default async function WorkoutSessionPage({
           checkBody
           phoneSetup
           showTestNumbers={isTester(userId)}
+          looseRules={isTester(userId)}
         />
       </div>
     </main>

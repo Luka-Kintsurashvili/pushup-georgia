@@ -111,6 +111,7 @@ export default function PoseCounter({
   checkBody = false,
   phoneSetup = false,
   showTestNumbers = false,
+  looseRules = false,
 }: {
   region: string;
   regionLabel: string;
@@ -122,6 +123,8 @@ export default function PoseCounter({
   phoneSetup?: boolean;
   /** Show the measured angle and knee score while counting. Testers only. */
   showTestNumbers?: boolean;
+  /** Looser knee and phone checks: only for accounts in `testers.ts` until everyone gets them. */
+  looseRules?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -133,7 +136,7 @@ export default function PoseCounter({
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
   const depthCounterRef = useRef(new DepthCounter());
-  const legCheckRef = useRef(new LegCheck());
+  const legCheckRef = useRef(new LegCheck(looseRules));
   const statsRef = useRef(new BattleStats());
   const aspectRef = useRef(0);
   /** Last frame where the body was readable, so a blurry frame or two doesn't throw a push-up away. */
@@ -426,7 +429,7 @@ export default function PoseCounter({
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
     depthCounterRef.current.reset();
-    legCheckRef.current = new LegCheck();
+    legCheckRef.current = new LegCheck(looseRules);
     statsRef.current = new BattleStats();
     lastBodyMsRef.current = -Infinity;
     elbowSmoothRef.current.reset();

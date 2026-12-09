@@ -34,6 +34,8 @@ const STANDING_THIGH = 0.55;
  * Other people's phones are shakier, so one high score proves nothing: see `Habit`.
  */
 const KNEES_SCORE = 0.66;
+/** The looser rules, for accounts in `testers.ts` first: see `LegCheck`. */
+const KNEES_SCORE_LOOSE = 0.75;
 const BEND_DEGREES_PER_POINT = 50;
 /**
  * The knees show best while the player is still, arms straight, before going down, and blur
@@ -52,6 +54,7 @@ const FEET_IN_PICTURE_MAX = 0.98;
  * (306 battles, December 2026); this way about 1 in 10. All on the knees: 1 to 3 of 15 count.
  */
 const HABIT_LENGTH = 5;
+const HABIT_LENGTH_LOOSE = 7;
 const WINDOW_MS = 2500;
 /** Judge from this long before the lowest point, so getting down into position isn't part of the push-up. */
 const BEFORE_BOTTOM_MS = 700;
@@ -148,20 +151,35 @@ class Habit {
   /** Starts with one good push-up, so the first is forgiven: players often come straight up from their knees. */
   private recent = [0];
 
-  constructor(private limit: number) {}
+  constructor(
+    private limit: number,
+    private length: number,
+  ) {}
 
   isOver(value: number): boolean {
-    this.recent = [...this.recent, value].slice(-HABIT_LENGTH);
+    this.recent = [...this.recent, value].slice(-this.length);
     const sorted = [...this.recent].sort((a, b) => a - b);
     return value > this.limit && sorted[(sorted.length - 1) >> 1] > this.limit;
   }
 }
 
-/** Make a new one for every battle. */
+/**
+ * Make a new one for every battle. `loose` lets more push-ups through: the knee limit is 0.75 instead of 0.66
+ * and each push-up is judged together with the last 7 instead of 5. On 616 real battles (9 December 2026)
+ * that refuses about 4.5% of measured push-ups as knees instead of 9%, and the share refused for players who
+ * were mostly on their toes goes from 41% to 15% (the 50 battles with a median between 0.66 and 0.80). The price:
+ * recordings of real knee push-ups count about 40-70% instead of about 10%.
+ */
 export class LegCheck {
   private samples: Sample[] = [];
-  private knees = new Habit(KNEES_SCORE);
-  private feetFollow = new Habit(FEET_FOLLOW_MAX);
+  private knees: Habit;
+  private feetFollow: Habit;
+
+  constructor(loose = false) {
+    const length = loose ? HABIT_LENGTH_LOOSE : HABIT_LENGTH;
+    this.knees = new Habit(loose ? KNEES_SCORE_LOOSE : KNEES_SCORE, length);
+    this.feetFollow = new Habit(FEET_FOLLOW_MAX, length);
+  }
 
   /** Feed every frame the rep counter gets. `world` is the same body in 3D, in metres. */
   update(landmarks: Point[], world: Point[], aspect: number, nowMs: number) {
