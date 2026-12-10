@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { clockOffsetMs, matchApi, type Match } from "@/lib/match";
+import { clockOffsetMs, matchApi, opponentOf, type Match } from "@/lib/match";
+import { isRegionCape } from "@/lib/character";
 import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
 import { makeGhost, type Ghost } from "@/lib/ghost";
 import { parseLook, savedLook, type Look } from "@/lib/look";
@@ -102,7 +103,15 @@ export function useMatch() {
         // Whoever joins last asks; the other one has missed nothing then.
         .on("broadcast", { event: "look" }, ({ payload }) => {
           const look = parseLook(payload);
-          if (look) setTheirLook(look);
+          // A bought cape only shows once the server says this opponent really owns it.
+          if (look && isRegionCape(look.cape)) {
+            setTheirLook({ ...look, cape: "plain" });
+            const who = opponentOf(m).user;
+            if (who)
+              supabase.rpc("owned_capes", { p_user: who }).then(({ data }) => {
+                if (Array.isArray(data) && data.includes(look.cape)) setTheirLook(look);
+              });
+          } else if (look) setTheirLook(look);
           if (payload?.ask === true) tell("look", savedLook());
         })
         // They saved their final score: the result may be ready.

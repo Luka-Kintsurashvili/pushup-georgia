@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import BuyCape from "@/components/BuyCape";
 import { CapePicture } from "@/components/Cape";
 import Character from "@/components/Character";
 import { CAPES, LEVELS, isRegionCape, levelFor, type CapeKey } from "@/lib/character";
 import type { Challenges } from "@/lib/challenges";
+import { paidCapes, type MyCapes } from "@/lib/capeShop";
 import { saveLook } from "@/lib/look";
 import type { MyStats } from "@/lib/myStats";
 
@@ -23,17 +25,22 @@ export default function CharacterCard({
   stats,
   color,
   challenges = null,
-  owned = [],
+  capes = null,
+  shop = false,
 }: {
   stats: Pick<MyStats, "total" | "wins" | "bot_wins">;
   color: string;
   challenges?: Challenges | null;
-  /** Region capes this player may wear. Until they can be bought, only accounts in `testers.ts` get them. */
-  owned?: CapeKey[];
+  /** The player's region capes and orders, from my_capes(). */
+  capes?: MyCapes | null;
+  /** Show the region capes that can be bought. Only accounts in `testers.ts` until it opens for everyone. */
+  shop?: boolean;
 }) {
   const mine = levelFor(stats.total);
-  // Region capes are not shown at all to players who don't have them yet.
-  const shown = CAPES.filter((c) => !c.region || owned.includes(c.key));
+  const owned = paidCapes(capes);
+  const [buying, setBuying] = useState<CapeKey | null>(null);
+  // Region capes are not shown to players who can't buy them yet, unless they own one.
+  const shown = CAPES.filter((c) => !c.region || owned.includes(c.key) || (shop && !!capes));
   const earned = shown.filter((c) => c.earned(stats, challenges) || owned.includes(c.key)).map((c) => c.key);
   const saved = useSyncExternalStore(never, readSaved, () => null);
   const [picked, setPicked] = useState<CapeKey | null>(null);
@@ -93,13 +100,15 @@ export default function CharacterCard({
         <div className="-mx-4 mt-2 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
           {shown.map((c) => {
             const has = earned.includes(c.key);
+            const forSale = !has && !!c.region;
+            const waiting = forSale && capes?.orders.some((o) => o.cape === c.key && o.status === "pending");
             return (
               <button
                 key={c.key}
                 type="button"
-                disabled={!has}
+                disabled={!has && !forSale}
                 aria-pressed={cape === c.key}
-                onClick={() => pick(c.key)}
+                onClick={() => (has ? pick(c.key) : setBuying(buying === c.key ? null : c.key))}
                 className={
                   "flex w-28 shrink-0 snap-start flex-col items-center rounded-xl border px-1.5 pb-2.5 pt-2 text-center transition " +
                   (cape === c.key ? "border-white/50 bg-white/10" : "border-border bg-black/25")
@@ -107,11 +116,14 @@ export default function CharacterCard({
               >
                 <CapePicture cape={c.key} className={"h-24 w-24 " + (has ? "" : "opacity-45")} />
                 <span className="mt-1 text-[13px] font-bold leading-tight">{c.ka}</span>
-                <span className={"mt-0.5 text-[11px] leading-tight " + (has ? "text-success" : "text-muted")}>{has ? "გახსნილია" : c.key === "fire" && challenges?.fire ? "მოიგე ჩელენჯი" : c.how}</span>
+                <span className={"mt-0.5 text-[11px] leading-tight " + (has ? "text-success" : forSale ? "font-bold text-gold" : "text-muted")}>
+                  {has ? "გახსნილია" : waiting ? "გადახდას ელოდება" : c.key === "fire" && challenges?.fire ? "მოიგე ჩელენჯი" : c.how}
+                </span>
               </button>
             );
           })}
         </div>
+        {buying && capes && <BuyCape key={buying} cape={buying} mine={capes} />}
         <p className="mt-2 text-sm leading-snug text-muted">
           <span className="font-bold text-foreground">ცეცხლის და კოსმოსის მოსასხამები</span> უნიკალურია და ანათებს. მათ მხოლოდ ჩელენჯებში მოიგებ.
         </p>

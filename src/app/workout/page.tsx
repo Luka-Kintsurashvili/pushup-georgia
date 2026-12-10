@@ -12,7 +12,8 @@ import PreloadBattle from "@/components/PreloadBattle";
 import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 import type { Challenges } from "@/lib/challenges";
-import { REGION_CAPES, REGION_COLORS } from "@/lib/character";
+import { REGION_COLORS } from "@/lib/character";
+import { parseMyCapes } from "@/lib/capeShop";
 import { isTester } from "@/lib/testers";
 
 export const instant = false;
@@ -22,11 +23,14 @@ const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 export default async function WorkoutHubPage() {
   const { supabase, profile, userId } = await requireProfile();
 
-  const [{ data: allRows }, { data: mine }, { data: challengeData }] = await Promise.all([
+  const [{ data: allRows }, { data: mine }, { data: challengeData }, { data: capeData }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
     supabase.rpc("my_stats"),
     supabase.rpc("my_challenges"),
+    supabase.rpc("my_capes"),
   ]);
+  const capes = parseMyCapes(capeData);
+  const admin = isTester(userId);
 
   const challenges = challengeData as Challenges | null;
   const stats = mergeRegionStats(allRows ?? null);
@@ -68,7 +72,13 @@ export default async function WorkoutHubPage() {
         </section>
 
         {mine && (
-          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} owned={isTester(userId) ? REGION_CAPES : []} />
+          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} capes={capes} shop={admin} />
+        )}
+
+        {admin && (
+          <a href="/admin/capes" className="card flex items-center justify-between p-4 text-sm font-bold">
+            მოსასხამის შეკვეთები <span className="text-gold">გახსენი ›</span>
+          </a>
         )}
 
         {challenges?.fire && <FireChallenge day={challenges.day} fire={challenges.fire} />}
