@@ -294,6 +294,47 @@ body {
 .cape-twinkle {
   animation: cape-twinkle 2s ease-in-out infinite;
 }
+/* The region capes: a gleam crosses the cloth, then waits. */
+@keyframes cape-shine {
+  0% {
+    transform: translateX(0);
+  }
+  45%,
+  100% {
+    transform: translateX(340px);
+  }
+}
+.cape-shine {
+  animation: cape-shine 2.8s ease-in-out infinite;
+}
+/* Battle start: the opponent's region cape comes in with a flash and light behind it. */
+@keyframes cape-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.9);
+    filter: brightness(2.4);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.5);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+.cape-reveal {
+  animation: cape-reveal 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes reveal-rays {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+.reveal-rays {
+  transform: translate(-50%, -50%);
+  animation: reveal-rays 12s linear infinite;
+}
 .cape-ember {
   opacity: 0;
   animation: cape-ember 2.4s ease-out infinite;
@@ -302,7 +343,10 @@ body {
   .char-breathe,
   .cape-wave,
   .cape-twinkle,
-  .cape-ember {
+  .cape-ember,
+  .cape-shine,
+  .cape-reveal,
+  .reveal-rays {
     animation: none;
   }
 }

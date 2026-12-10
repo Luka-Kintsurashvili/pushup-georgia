@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LOOKS } from "@/components/Cape";
 import Character from "@/components/Character";
+import { CAPES, isRegionCape } from "@/lib/character";
 import OpponentFigure, { type PoseName } from "@/components/OpponentFigure";
 import type { Look } from "@/lib/look";
 
@@ -105,6 +107,9 @@ export default function OpponentStage({
   }, [trigger, phase, repIntervalMs]);
 
   const shownReps = phase === "waiting" ? undefined : reps;
+  // A region cape is shown off before the battle: the character turns its back, with light behind it.
+  const reveal = phase === "waiting" && isRegionCape(look.cape);
+  const glow = look.cape ? LOOKS[look.cape].glow : undefined;
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-[#1d1a10] via-[#0f0e0a] to-black">
@@ -126,20 +131,39 @@ export default function OpponentStage({
       </div>
       {/* A plank is low and wide: it may go behind the name, so it stays big on small phones. */}
       <div className={phase === "waiting" ? "relative min-h-0 flex-1 px-4 pb-2" : "absolute inset-x-4 bottom-2 top-[28%]"}>
-        {phase === "waiting" ? (
-          <Character
-            level={look.level}
-            color={color}
-            cape={look.cape}
-            className={"h-full max-h-full w-full transition-transform duration-500 " + (aside ? "-translate-x-[22%]" : "")}
+        {reveal && (
+          <div
+            className="reveal-rays pointer-events-none absolute left-1/2 top-1/2 aspect-square h-[135%] rounded-full"
+            style={{
+              background: `repeating-conic-gradient(from 0deg, color-mix(in srgb, ${glow} 45%, transparent) 0deg 7deg, transparent 7deg 20deg)`,
+              maskImage: "radial-gradient(circle, #000 18%, transparent 62%)",
+              WebkitMaskImage: "radial-gradient(circle, #000 18%, transparent 62%)",
+            }}
+            aria-hidden
           />
+        )}
+        {phase === "waiting" ? (
+          <div className={"relative h-full w-full transition-transform duration-500 " + (aside ? "-translate-x-[22%]" : "") + (reveal ? " cape-reveal" : "")}>
+            <Character
+              level={look.level}
+              color={color}
+              cape={look.cape}
+              back={reveal}
+              className="h-full max-h-full w-full"
+            />
+          </div>
         ) : (
           <OpponentFigure pose={pose} durationMs={duration} look={look} color={color} />
         )}
       </div>
-      {phase === "waiting" && (
-        <p className="relative pb-3 text-center text-[11px] font-semibold text-muted">ელოდება დაწყებას… · Waiting to start</p>
-      )}
+      {phase === "waiting" &&
+        (reveal ? (
+          <p className="relative pb-3 text-center text-sm font-black" style={{ color: glow, textShadow: `0 0 12px ${glow}` }}>
+            {CAPES.find((c) => c.key === look.cape)?.ka} მოსასხამი
+          </p>
+        ) : (
+          <p className="relative pb-3 text-center text-[11px] font-semibold text-muted">ელოდება დაწყებას… · Waiting to start</p>
+        ))}
       {children}
     </div>
   );

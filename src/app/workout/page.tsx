@@ -12,14 +12,15 @@ import PreloadBattle from "@/components/PreloadBattle";
 import { BotIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 import type { Challenges } from "@/lib/challenges";
-import { REGION_COLORS } from "@/lib/character";
+import { REGION_CAPES, REGION_COLORS } from "@/lib/character";
+import { isTester } from "@/lib/testers";
 
 export const instant = false;
 
 const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 
 export default async function WorkoutHubPage() {
-  const { supabase, profile } = await requireProfile();
+  const { supabase, profile, userId } = await requireProfile();
 
   const [{ data: allRows }, { data: mine }, { data: challengeData }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
@@ -67,7 +68,7 @@ export default async function WorkoutHubPage() {
         </section>
 
         {mine && (
-          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} />
+          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} owned={isTester(userId) ? REGION_CAPES : []} />
         )}
 
         {challenges?.fire && <FireChallenge day={challenges.day} fire={challenges.fire} />}

@@ -25,10 +25,17 @@ export function levelFor(total: number) {
   return { level, next, left: next === null ? 0 : next - total, progress: next === null ? 1 : (total - from) / (next - from) };
 }
 
-export type CapeKey = "plain" | "red" | "blue" | "silver" | "gold" | "fire" | "stars";
+export type CapeKey = "plain" | "red" | "blue" | "silver" | "gold" | "fire" | "stars" | "imereti" | "adjara" | "tbilisi";
 
 /** Capes, from the most common to the rarest. */
-export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<MyStats, "wins" | "bot_wins">, c: Challenges | null) => boolean }[] = [
+export const CAPES: {
+  key: CapeKey;
+  ka: string;
+  how: string;
+  earned: (s: Pick<MyStats, "wins" | "bot_wins">, c: Challenges | null) => boolean;
+  /** Region capes are bought, not earned. Nobody has them yet: accounts in `testers.ts` see them first. */
+  region?: RegionKey;
+}[] = [
   { key: "plain", ka: "უბრალო", how: "ყველას აქვს", earned: () => true },
   { key: "red", ka: "წითელი", how: "მოუგე ადვილ ბოტს", earned: (s) => s.bot_wins.easy > 0 },
   { key: "blue", ka: "ლურჯი", how: "მოუგე საშუალო ბოტს", earned: (s) => s.bot_wins.medium > 0 },
@@ -36,7 +43,14 @@ export const CAPES: { key: CapeKey; ka: string; how: string; earned: (s: Pick<My
   { key: "gold", ka: "ოქროს", how: "50 მოგება", earned: (s) => s.wins >= 50 },
   { key: "fire", ka: "ცეცხლის", how: "მომავალი ჩელენჯისთვის", earned: (_, c) => c?.fire?.won ?? false },
   { key: "stars", ka: "კოსმოსის", how: "მომავალი ჩელენჯისთვის", earned: () => false },
+  { key: "imereti", ka: "იმერეთის", how: "5 ლარი", earned: () => false, region: "imereti" },
+  { key: "adjara", ka: "აჭარის", how: "5 ლარი", earned: () => false, region: "adjara" },
+  { key: "tbilisi", ka: "თბილისის", how: "5 ლარი", earned: () => false, region: "tbilisi" },
 ];
+
+/** The region capes, for previewing them before they can be bought. */
+export const REGION_CAPES = CAPES.filter((c) => c.region).map((c) => c.key);
+export const isRegionCape = (cape: CapeKey | null | undefined) => !!cape && REGION_CAPES.includes(cape);
 
 /** The same colours as in the videos. */
 export const REGION_COLORS: Record<RegionKey, string> = {

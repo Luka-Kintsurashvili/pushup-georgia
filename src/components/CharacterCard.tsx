@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CapePicture } from "@/components/Cape";
 import Character from "@/components/Character";
-import { CAPES, LEVELS, levelFor, type CapeKey } from "@/lib/character";
+import { CAPES, LEVELS, isRegionCape, levelFor, type CapeKey } from "@/lib/character";
 import type { Challenges } from "@/lib/challenges";
 import { saveLook } from "@/lib/look";
 import type { MyStats } from "@/lib/myStats";
@@ -23,18 +23,23 @@ export default function CharacterCard({
   stats,
   color,
   challenges = null,
+  owned = [],
 }: {
   stats: Pick<MyStats, "total" | "wins" | "bot_wins">;
   color: string;
   challenges?: Challenges | null;
+  /** Region capes this player may wear. Until they can be bought, only accounts in `testers.ts` get them. */
+  owned?: CapeKey[];
 }) {
   const mine = levelFor(stats.total);
-  const earned = CAPES.filter((c) => c.earned(stats, challenges)).map((c) => c.key);
+  // Region capes are not shown at all to players who don't have them yet.
+  const shown = CAPES.filter((c) => !c.region || owned.includes(c.key));
+  const earned = shown.filter((c) => c.earned(stats, challenges) || owned.includes(c.key)).map((c) => c.key);
   const saved = useSyncExternalStore(never, readSaved, () => null);
   const [picked, setPicked] = useState<CapeKey | null>(null);
   const [back, setBack] = useState(false);
   // The best cape the player has, until they choose another one.
-  const cape = picked ?? earned.find((k) => k === saved) ?? earned.at(-1) ?? "plain";
+  const cape = picked ?? earned.find((k) => k === saved) ?? earned.filter((k) => !isRegionCape(k)).at(-1) ?? "plain";
 
   // What the opponent will see in the next battle.
   useEffect(() => saveLook({ level: mine.level, cape }), [mine.level, cape]);
@@ -82,11 +87,11 @@ export default function CharacterCard({
         <div className="mt-5 flex items-baseline justify-between">
           <h3 className="text-base font-extrabold">მოსასხამები</h3>
           <span className="text-sm text-muted">
-            {earned.length} / {CAPES.length}
+            {earned.length} / {shown.length}
           </span>
         </div>
         <div className="-mx-4 mt-2 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-          {CAPES.map((c) => {
+          {shown.map((c) => {
             const has = earned.includes(c.key);
             return (
               <button

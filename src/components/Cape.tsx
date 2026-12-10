@@ -1,8 +1,12 @@
 import { useId } from "react";
 import type { CapeKey } from "@/lib/character";
 
-/** top, middle and bottom colour; trim along the hem; how the hem is cut; what makes the rare ones special. */
-export const LOOKS: Record<CapeKey, { cloth: [string, string, string]; trim?: string; hem: "torn" | "wave" | "flame"; sign?: string; glow?: string }> = {
+type Emblem = "crown" | "tower" | "waves";
+/**
+ * top, middle and bottom colour; trim along the hem; how the hem is cut; what makes the rare ones special.
+ * `emblem` replaces the borjgali with the region's own sign; `shine` sends a gleam across the cloth.
+ */
+export const LOOKS: Record<CapeKey, { cloth: [string, string, string]; trim?: string; hem: "torn" | "wave" | "flame"; sign?: string; glow?: string; emblem?: Emblem; shine?: boolean }> = {
   plain: { cloth: ["#7d7a74", "#5f5c57", "#45433f"], hem: "torn" },
   red: { cloth: ["#f0343d", "#c01822", "#7d0d15"], hem: "wave" },
   blue: { cloth: ["#4b8dff", "#2257d6", "#12307f"], trim: "#dbe7ff", hem: "wave" },
@@ -10,6 +14,10 @@ export const LOOKS: Record<CapeKey, { cloth: [string, string, string]; trim?: st
   gold: { cloth: ["#ffe795", "#eeb021", "#9a5d06"], trim: "#fff3c4", hem: "wave", sign: "#7d1016", glow: "#ffc93d" },
   fire: { cloth: ["#5e0710", "#ef3a12", "#ffd43b"], trim: "#fff1a8", hem: "flame", sign: "#ffd43b", glow: "#ff6a1a" },
   stars: { cloth: ["#120b3a", "#4a1fa8", "#19a7d8"], trim: "#c8f4ff", hem: "wave", sign: "#ffffff", glow: "#8a5cff" },
+  // The region capes, in the region's colour from the videos.
+  imereti: { cloth: ["#fff3a6", "#ffc21a", "#b86a00"], trim: "#fffbe2", hem: "wave", sign: "#7a1f00", glow: "#ffd23d", emblem: "crown", shine: true },
+  adjara: { cloth: ["#a6e0ff", "#2f95ea", "#0a3784"], trim: "#e6f6ff", hem: "wave", sign: "#ffffff", glow: "#4db4ff", emblem: "waves", shine: true },
+  tbilisi: { cloth: ["#ff7a82", "#e3202d", "#6d0610"], trim: "#ffd6d9", hem: "wave", sign: "#ffffff", glow: "#ff3b46", emblem: "tower", shine: true },
 };
 
 const f = (x: number) => Math.round(x * 100) / 100;
@@ -45,6 +53,37 @@ function Sign({ color, y, r }: { color: string; y: number; r: number }) {
   );
 }
 
+/** The region's sign: Imereti's crown, Adjara's sea, Tbilisi's fortress. `fill` is the cloth behind it. */
+function RegionSign({ kind, color, fill, y, r }: { kind: Emblem; color: string; fill: string; y: number; r: number }) {
+  return (
+    <g transform={`translate(0 ${y}) scale(${f(r / 22)})`}>
+      {kind === "crown" && (
+        <g fill={color}>
+          <path d="M-20 9L-23 -11L-11 -1L0 -17L11 -1L23 -11L20 9Z" strokeLinejoin="round" />
+          <rect x="-20" y="11" width="40" height="6" rx="2" />
+          <circle cx="-23" cy="-13" r="3" />
+          <circle cy="-19.5" r="3.4" />
+          <circle cx="23" cy="-13" r="3" />
+        </g>
+      )}
+      {kind === "tower" && (
+        <g fill={color}>
+          <path d="M-14 18V-5H-17V-17H-11V-12H-5V-17H5V-12H11V-17H17V-5H14V18Z" />
+          <path d="M-5 18V6A5 5 0 0 1 5 6V18Z" fill={fill} />
+        </g>
+      )}
+      {kind === "waves" && (
+        <g fill="none" stroke={color} strokeWidth="4.2" strokeLinecap="round">
+          <circle cy="-14" r="6" fill={color} stroke="none" />
+          {[0, 9, 18].map((d) => (
+            <path key={d} d={`M-21 ${d - 2}Q-15.75 ${d - 8} -10.5 ${d - 2}T0 ${d - 2}T10.5 ${d - 2}T21 ${d - 2}`} />
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
 /** A cape hanging from the shoulders at y 70. `half` is half the width at the shoulders. */
 export default function Cape({ cape, half, still = false }: { cape: CapeKey; half: number; still?: boolean }) {
   const id = useId();
@@ -65,6 +104,13 @@ export default function Cape({ cape, half, still = false }: { cape: CapeKey; hal
         <clipPath id={`${id}-k`}>
           <path d={shape} />
         </clipPath>
+        {look.shine && (
+          <linearGradient id={`${id}-s`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" />
+            <stop offset=".5" stopColor="#fff" stopOpacity=".7" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+        )}
       </defs>
       <path d={shape} fill={`url(#${id}-c)`} style={look.glow ? { filter: `drop-shadow(0 0 ${cape === "silver" ? 4 : 8}px ${look.glow})` } : undefined} />
       <g clipPath={`url(#${id}-k)`}>
@@ -98,11 +144,29 @@ export default function Cape({ cape, half, still = false }: { cape: CapeKey; hal
               style={{ animationDelay: `-${f(i * 0.37)}s` }}
             />
           ))}
+        {look.shine &&
+          !still && (
+            // A gleam that crosses the cloth every few seconds.
+            <g transform="skewX(-22)">
+              <rect className="cape-shine" x={f(-wide * 2.2)} y="40" width={f(wide * 0.75)} height="210" fill={`url(#${id}-s)`} />
+            </g>
+          )}
+        {look.shine &&
+          [[-0.6, 98], [0.5, 90], [-0.3, 178], [0.66, 160], [0.05, 196], [-0.78, 150], [0.3, 120]].map(([u, v], i) => (
+            <path
+              key={v}
+              d="M0 -6Q.7 -.7 6 0Q.7 .7 0 6Q-.7 .7 -6 0Q-.7 -.7 0 -6Z"
+              transform={`translate(${f(u * (half + (wide - half) * ((v - 72) / 136)))} ${v}) scale(${f(0.6 + 0.5 * rnd(i + 50))})`}
+              fill={look.trim}
+              className={still ? undefined : "cape-twinkle"}
+              style={{ animationDelay: `-${f(i * 0.29)}s` }}
+            />
+          ))}
         {cape === "gold" && <path d={`M${f(-wide * 0.72)} 226L${f(-half * 0.2)} 60H${f(half * 0.15)}L${f(-wide * 0.3)} 226Z`} fill="#fff" opacity=".2" />}
         {look.trim && (
           <g fill="none" stroke={look.trim}>
             <path d={`M${-wide} ${y}${hem}`} strokeWidth={look.hem === "flame" ? 3 : 7} />
-            {(cape === "gold" || cape === "silver" || cape === "stars") && (
+            {(cape === "gold" || cape === "silver" || cape === "stars" || look.shine) && (
               <>
                 <path d={`M${-wide} ${y}${hem}`} transform="translate(0 -11)" strokeWidth="1.6" />
                 <path d={shape} strokeWidth="4" />
@@ -111,7 +175,12 @@ export default function Cape({ cape, half, still = false }: { cape: CapeKey; hal
           </g>
         )}
       </g>
-      {look.sign && <Sign color={look.sign} y={136} r={f(Math.min(half * 0.72, 30))} />}
+      {look.sign &&
+        (look.emblem ? (
+          <RegionSign kind={look.emblem} color={look.sign} fill={look.cloth[1]} y={136} r={f(Math.min(half * 0.72, 30))} />
+        ) : (
+          <Sign color={look.sign} y={136} r={f(Math.min(half * 0.72, 30))} />
+        ))}
       {cape === "fire" &&
         !still &&
         Array.from({ length: 9 }, (_, i) => (
