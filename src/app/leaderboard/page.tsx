@@ -5,6 +5,9 @@ import LeaderboardTabs from "@/components/LeaderboardTabs";
 import { BottomNav, TopBar } from "@/components/AppNav";
 import { MapCredit } from "@/components/Brand";
 import type { RegionKey } from "@/lib/regions";
+import PlayerRanking from "@/components/PlayerRanking";
+import { parseMyPlace, parseTop, type MyPlace, type TopPlayer } from "@/lib/players";
+import { isTester } from "@/lib/testers";
 
 export const metadata: Metadata = {
   title: "რეგიონების რეიტინგი",
@@ -26,13 +29,17 @@ export default async function LeaderboardPage() {
   ]);
 
   let myRegion: RegionKey | undefined;
+  let myName = "";
+  // The player ranking is new: only tester accounts see it for now.
+  let players: { top: TopPlayer[]; me: MyPlace | null } | null = null;
   if (userData.user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("region")
-      .eq("id", userData.user.id)
-      .maybeSingle();
+    const [{ data: profile }, ranking] = await Promise.all([
+      supabase.from("profiles").select("region, username").eq("id", userData.user.id).maybeSingle(),
+      isTester(userData.user.id) ? Promise.all([supabase.rpc("player_top10"), supabase.rpc("my_player_rank")]) : null,
+    ]);
     myRegion = (profile?.region as RegionKey | undefined) ?? undefined;
+    myName = profile?.username ?? "";
+    if (ranking) players = { top: parseTop(ranking[0].data), me: parseMyPlace(ranking[1].data) };
   }
 
   return (
@@ -50,6 +57,10 @@ export default async function LeaderboardPage() {
           all={mergeRegionStats(all.data)}
           myRegion={myRegion}
         />
+        {players && players.top.length > 0 && (
+          <PlayerRanking top={players.top} me={players.me} myName={myName} myRegion={myRegion ?? ""} />
+        )}
+
         <MapCredit />
       </main>
       <BottomNav />

@@ -15,6 +15,8 @@ import type { Challenges } from "@/lib/challenges";
 import { REGION_COLORS } from "@/lib/character";
 import { parseMyCapes } from "@/lib/capeShop";
 import { isTester } from "@/lib/testers";
+import { MyPlaceLine } from "@/components/PlayerRanking";
+import { parseMyPlace } from "@/lib/players";
 
 export const instant = false;
 
@@ -23,14 +25,17 @@ const BOT_TONES = ["text-success", "text-gold", "text-accent"];
 export default async function WorkoutHubPage() {
   const { supabase, profile, userId } = await requireProfile();
 
-  const [{ data: allRows }, { data: mine }, { data: challengeData }, { data: capeData }] = await Promise.all([
+  const admin = isTester(userId);
+  const [{ data: allRows }, { data: mine }, { data: challengeData }, { data: capeData }, { data: placeData }] = await Promise.all([
     supabase.from("region_stats_all").select("*").returns<RegionStatRow[]>(),
     supabase.rpc("my_stats"),
     supabase.rpc("my_challenges"),
     supabase.rpc("my_capes"),
+    // The player's own place in Georgia: tester accounts only for now.
+    admin ? supabase.rpc("my_player_rank") : Promise.resolve({ data: null }),
   ]);
   const capes = parseMyCapes(capeData);
-  const admin = isTester(userId);
+  const myPlace = admin ? parseMyPlace(placeData) : null;
 
   const challenges = challengeData as Challenges | null;
   const stats = mergeRegionStats(allRows ?? null);
@@ -54,6 +59,11 @@ export default async function WorkoutHubPage() {
             <p className="truncate text-sm font-semibold text-accent">
               {myNames?.ka} <span className="font-normal text-muted">· {myNames?.en}</span>
             </p>
+            {myPlace && (
+              <a href="/leaderboard#players" className="block">
+                <MyPlaceLine me={myPlace} />
+              </a>
+            )}
           </div>
           {myRank > 0 && (
             <div className="text-right">
