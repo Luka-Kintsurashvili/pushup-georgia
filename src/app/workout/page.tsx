@@ -31,11 +31,10 @@ export default async function WorkoutHubPage() {
     supabase.rpc("my_stats"),
     supabase.rpc("my_challenges"),
     supabase.rpc("my_capes"),
-    // The player's own place in Georgia: tester accounts only for now.
-    admin ? supabase.rpc("my_player_rank") : Promise.resolve({ data: null }),
+    supabase.rpc("my_player_rank"),
   ]);
   const capes = parseMyCapes(capeData);
-  const myPlace = admin ? parseMyPlace(placeData) : null;
+  const myPlace = parseMyPlace(placeData);
 
   const challenges = challengeData as Challenges | null;
   const stats = mergeRegionStats(allRows ?? null);

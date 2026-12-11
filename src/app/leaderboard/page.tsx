@@ -8,7 +8,6 @@ import type { RegionKey } from "@/lib/regions";
 import PlayerRanking from "@/components/PlayerRanking";
 import RankingSwitch from "@/components/RankingSwitch";
 import { parseMyPlace, parseTop, type MyPlace, type TopPlayer } from "@/lib/players";
-import { isTester } from "@/lib/testers";
 
 export const metadata: Metadata = {
   title: "რეგიონების რეიტინგი",
@@ -31,12 +30,11 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   let myRegion: RegionKey | undefined;
   let myName = "";
-  // The player ranking is new: only tester accounts see it for now.
   let players: { top: TopPlayer[]; me: MyPlace | null } | null = null;
   if (userData.user) {
     const [{ data: profile }, ranking] = await Promise.all([
       supabase.from("profiles").select("region, username").eq("id", userData.user.id).maybeSingle(),
-      isTester(userData.user.id) ? Promise.all([supabase.rpc("player_top10"), supabase.rpc("my_player_rank")]) : null,
+      Promise.all([supabase.rpc("player_top10"), supabase.rpc("my_player_rank")]),
     ]);
     myRegion = (profile?.region as RegionKey | undefined) ?? undefined;
     myName = profile?.username ?? "";
