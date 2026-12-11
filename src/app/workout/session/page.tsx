@@ -49,7 +49,6 @@ export default async function WorkoutSessionPage({
           phoneSetup
           showTestNumbers={isTester(userId)}
           looseRules
-          showDayLimit={isTester(userId)}
         />
       </div>
     </main>

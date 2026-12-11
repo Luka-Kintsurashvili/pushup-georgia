@@ -112,7 +112,7 @@ export default function PoseCounter({
   phoneSetup = false,
   showTestNumbers = false,
   looseRules = false,
-  showDayLimit = false,
+  showDayLimit = true,
 }: {
   region: string;
   regionLabel: string;
@@ -126,7 +126,7 @@ export default function PoseCounter({
   showTestNumbers?: boolean;
   /** Looser knee and phone checks: only for accounts in `testers.ts` until everyone gets them. */
   looseRules?: boolean;
-  /** Say on the result screen when the daily limit cut the battle. Testers only for now. */
+  /** Say on the result screen when the daily limit cut the battle. */
   showDayLimit?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
