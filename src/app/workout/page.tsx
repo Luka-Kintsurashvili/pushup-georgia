@@ -72,7 +72,7 @@ export default async function WorkoutHubPage() {
         </section>
 
         {mine && (
-          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} capes={capes} shop={admin} />
+          <CharacterCard stats={mine as Stats} color={REGION_COLORS[myRegion]} challenges={challenges} capes={capes} shop />
         )}
 
         {admin && (

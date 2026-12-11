@@ -33,7 +33,7 @@ export default function CharacterCard({
   challenges?: Challenges | null;
   /** The player's region capes and orders, from my_capes(). */
   capes?: MyCapes | null;
-  /** Show the region capes that can be bought. Only accounts in `testers.ts` until it opens for everyone. */
+  /** Show the region capes that can be bought. */
   shop?: boolean;
 }) {
   const mine = levelFor(stats.total);
