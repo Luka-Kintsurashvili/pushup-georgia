@@ -6,6 +6,7 @@ import { BottomNav, TopBar } from "@/components/AppNav";
 import { MapCredit } from "@/components/Brand";
 import type { RegionKey } from "@/lib/regions";
 import PlayerRanking from "@/components/PlayerRanking";
+import RankingSwitch from "@/components/RankingSwitch";
 import { parseMyPlace, parseTop, type MyPlace, type TopPlayer } from "@/lib/players";
 import { isTester } from "@/lib/testers";
 
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function LeaderboardPage() {
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const supabase = await createClient();
 
   const [today, week, all, { data: userData }] = await Promise.all([
@@ -42,6 +43,16 @@ export default async function LeaderboardPage() {
     if (ranking) players = { top: parseTop(ranking[0].data), me: parseMyPlace(ranking[1].data) };
   }
 
+  const { view } = await searchParams;
+  const regionTabs = (
+    <LeaderboardTabs
+      today={mergeRegionStats(today.data)}
+      week={mergeRegionStats(week.data)}
+      all={mergeRegionStats(all.data)}
+      myRegion={myRegion}
+    />
+  );
+
   return (
     <>
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-32">
@@ -51,16 +62,15 @@ export default async function LeaderboardPage() {
           <h1 className="text-3xl font-black tracking-tight">რეიტინგი</h1>
         </div>
 
-        <LeaderboardTabs
-          today={mergeRegionStats(today.data)}
-          week={mergeRegionStats(week.data)}
-          all={mergeRegionStats(all.data)}
-          myRegion={myRegion}
-        />
-        {players && players.top.length > 0 && (
-          <PlayerRanking top={players.top} me={players.me} myName={myName} myRegion={myRegion ?? ""} />
+        {players && players.top.length > 0 ? (
+          <RankingSwitch
+            start={view === "players" ? "players" : "regions"}
+            regions={regionTabs}
+            players={<PlayerRanking top={players.top} me={players.me} myName={myName} myRegion={myRegion ?? ""} />}
+          />
+        ) : (
+          regionTabs
         )}
-
         <MapCredit />
       </main>
       <BottomNav />

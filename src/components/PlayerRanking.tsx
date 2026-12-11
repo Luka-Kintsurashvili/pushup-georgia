@@ -32,7 +32,7 @@ export function MyPlaceLine({ me }: { me: MyPlace }) {
 export default function PlayerRanking({ top, me, myName, myRegion }: { top: TopPlayer[]; me: MyPlace | null; myName: string; myRegion: string }) {
   const inTop = !!me?.place && me.place <= 10 && top.some((p) => p.username === myName);
   return (
-    <section id="players" className="flex scroll-mt-20 flex-col gap-2">
+    <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between px-1">
         <h2 className="text-base font-extrabold">ტოპ 10 მებრძოლი</h2>
         <span className="eyebrow">Strongest players</span>

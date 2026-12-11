@@ -60,7 +60,7 @@ export default async function WorkoutHubPage() {
               {myNames?.ka} <span className="font-normal text-muted">· {myNames?.en}</span>
             </p>
             {myPlace && (
-              <a href="/leaderboard#players" className="block">
+              <a href="/leaderboard?view=players" className="block">
                 <MyPlaceLine me={myPlace} />
               </a>
             )}
