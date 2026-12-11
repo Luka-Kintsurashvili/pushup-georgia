@@ -23,6 +23,8 @@ export type Match = {
   duration_s: number;
   /** Only from finish_match: false if the server's checks kept the score off the leaderboard. */
   counted?: boolean;
+  /** Only from finish_match: set when the daily limit cut this battle. */
+  day_limit?: unknown;
 };
 
 export function opponentOf(m: Match) {

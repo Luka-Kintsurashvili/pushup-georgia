@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { clockOffsetMs, matchApi, opponentOf, type Match } from "@/lib/match";
 import { isRegionCape } from "@/lib/character";
-import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
+import { finishBattle, parseDayLimit, startBattle, type Saved } from "@/lib/battle";
 import { makeGhost, type Ghost } from "@/lib/ghost";
 import { parseLook, savedLook, type Look } from "@/lib/look";
 
@@ -265,7 +265,7 @@ export function useMatch() {
   );
 
   const finish = useCallback(
-    async (reps: number, repMs: number[]): Promise<SaveResult> => {
+    async (reps: number, repMs: number[]): Promise<Saved> => {
       if (ghost) {
         const theirs = ghost.repAtMs.length;
         const over: Match = {
@@ -287,18 +287,18 @@ export function useMatch() {
         });
       }
       const id = matchIdRef.current;
-      if (!id) return "error";
+      if (!id) return { status: "error", dayLimit: null };
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const { match: m } = await matchApi.finish(supabase, id, reps, repMs);
           apply(m);
           tell("done");
-          return m.counted === false ? "uncounted" : "saved";
+          return { status: m.counted === false ? "uncounted" : "saved", dayLimit: parseDayLimit(m.day_limit) };
         } catch {
           await new Promise((r) => setTimeout(r, 800));
         }
       }
-      return "error";
+      return { status: "error", dayLimit: null };
     },
     [apply, ghost, supabase, tell]
   );

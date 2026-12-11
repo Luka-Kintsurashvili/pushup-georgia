@@ -18,7 +18,7 @@ import { PhoneGuide, phoneGuideSeen, SetupLights } from "@/components/PhoneSetup
 import { usePhoneTilt } from "@/components/usePhoneTilt";
 import { isInAppBrowser } from "@/lib/inAppBrowser";
 import { BOT_DIFFICULTIES, type BotDifficulty } from "@/lib/bot";
-import { finishBattle, startBattle, type SaveResult } from "@/lib/battle";
+import { finishBattle, startBattle, type DayLimit, type SaveResult } from "@/lib/battle";
 import { useMatch } from "@/components/useMatch";
 import { meOf, opponentOf } from "@/lib/match";
 import { REGIONS } from "@/lib/regions";
@@ -112,6 +112,7 @@ export default function PoseCounter({
   phoneSetup = false,
   showTestNumbers = false,
   looseRules = false,
+  showDayLimit = false,
 }: {
   region: string;
   regionLabel: string;
@@ -125,6 +126,8 @@ export default function PoseCounter({
   showTestNumbers?: boolean;
   /** Looser knee and phone checks: only for accounts in `testers.ts` until everyone gets them. */
   looseRules?: boolean;
+  /** Say on the result screen when the daily limit cut the battle. Testers only for now. */
+  showDayLimit?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -179,6 +182,9 @@ export default function PoseCounter({
     "idle"
   );
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | SaveResult>("idle");
+  const [dayLimit, setDayLimit] = useState<DayLimit | null>(null);
+  /** The daily limit message replaces "added" / "not counted" when the limit cut this battle. */
+  const limitShown = showDayLimit && dayLimit !== null && (saveStatus === "saved" || saveStatus === "uncounted");
   const [searchSecs, setSearchSecs] = useState(0);
 
   // How long we've been in the queue, for the searching screen.
@@ -235,6 +241,7 @@ export default function PoseCounter({
     setCameraOn(false);
     setBodyVisible(false);
     setSaveStatus("idle");
+    setDayLimit(null);
     setSearchSecs(0);
     setPhase("initializing");
     try {
@@ -547,11 +554,11 @@ export default function PoseCounter({
     setSaveStatus("saving");
     const repMs = repTimesRef.current.slice(0, reps);
     // A match (or its made-up stand-in) saves itself; a bot battle is saved here.
-    setSaveStatus(
-      botDifficulty
-        ? await finishBattle(battleRef.current, reps, repMs, { kind: botDifficulty, reps: botReps })
-        : await mm.finish(reps, repMs)
-    );
+    const saved = botDifficulty
+      ? await finishBattle(battleRef.current, reps, repMs, { kind: botDifficulty, reps: botReps })
+      : await mm.finish(reps, repMs);
+    setSaveStatus(saved.status);
+    setDayLimit(saved.dayLimit);
   }
 
   async function reportIssue() {
@@ -1017,21 +1024,33 @@ export default function PoseCounter({
             </div>
           )}
 
-          <div className="relative h-5">
-            {saveStatus === "saving" && <p className="text-xs text-muted">ინახება… / Saving…</p>}
-            {saveStatus === "saved" && (
-              <p className="text-xs font-semibold text-success">✓ დაემატა რეიტინგში / Added to the leaderboard</p>
-            )}
-            {saveStatus === "uncounted" && (
-              <p className="text-xs text-gold">ეს შედეგი რეიტინგში არ ჩაითვალა / Not counted on the leaderboard</p>
-            )}
-            {saveStatus === "error" && (
-              <p className="text-xs text-[#ff7b80]">
-                ვერ შეინახა / Couldn&apos;t save ·{" "}
-                <button onClick={saveScore} className="font-bold underline">
-                  სცადე ისევ
-                </button>
+          <div className="relative min-h-5">
+            {limitShown ? (
+              <p className="text-xs font-semibold text-gold">
+                {dayLimit.counted > 0
+                  ? `ჩაითვალა ${dayLimit.counted} / ${dayLimit.did} · დღეში ${dayLimit.limit} აჯიმანია ითვლება`
+                  : `დღის ლიმიტი ამოიწურა: დღეში ${dayLimit.limit} აჯიმანია ითვლება`}
+                <br />
+                <span className="font-normal text-muted">ისევ ჩაგეთვლება 00:00-დან · Daily limit, resets at midnight</span>
               </p>
+            ) : (
+              <>
+                {saveStatus === "saving" && <p className="text-xs text-muted">ინახება… / Saving…</p>}
+                {saveStatus === "saved" && (
+                  <p className="text-xs font-semibold text-success">✓ დაემატა რეიტინგში / Added to the leaderboard</p>
+                )}
+                {saveStatus === "uncounted" && (
+                  <p className="text-xs text-gold">ეს შედეგი რეიტინგში არ ჩაითვალა / Not counted on the leaderboard</p>
+                )}
+                {saveStatus === "error" && (
+                  <p className="text-xs text-[#ff7b80]">
+                    ვერ შეინახა / Couldn&apos;t save ·{" "}
+                    <button onClick={saveScore} className="font-bold underline">
+                      სცადე ისევ
+                    </button>
+                  </p>
+                )}
+              </>
             )}
           </div>
 
