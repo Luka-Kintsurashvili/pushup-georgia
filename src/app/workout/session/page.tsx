@@ -49,7 +49,7 @@ export default async function WorkoutSessionPage({
           phoneSetup
           showTestNumbers={isTester(userId)}
           looseRules
-          checkTop={isTester(userId)}
+          checkTop
         />
       </div>
     </main>

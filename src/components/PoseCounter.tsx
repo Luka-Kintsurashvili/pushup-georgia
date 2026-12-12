@@ -128,7 +128,7 @@ export default function PoseCounter({
   showTestNumbers?: boolean;
   /** Looser knee and phone checks: only for accounts in `testers.ts` until everyone gets them. */
   looseRules?: boolean;
-  /** Refuse push-ups that don't start with the arms nearly straight: lying low and bobbing the head used to count. Testers first. */
+  /** Refuse push-ups that start too low (see TOP_MIN in bodyCheck.ts): lying low and bobbing the head used to count. */
   checkTop?: boolean;
   /** Say on the result screen when the daily limit cut the battle. */
   showDayLimit?: boolean;
