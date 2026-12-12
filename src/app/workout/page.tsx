@@ -9,7 +9,7 @@ import CharacterCard from "@/components/CharacterCard";
 import MyStats from "@/components/MyStats";
 import OpenInBrowser from "@/components/OpenInBrowser";
 import PreloadBattle from "@/components/PreloadBattle";
-import { BotIcon } from "@/components/icons";
+import { BotIcon, GearIcon } from "@/components/icons";
 import { BOT_DIFFICULTIES } from "@/lib/bot";
 import type { Challenges } from "@/lib/challenges";
 import { REGION_COLORS } from "@/lib/character";
@@ -45,7 +45,15 @@ export default async function WorkoutHubPage() {
   return (
     <>
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-32">
-        <TopBar />
+        <TopBar
+          right={
+            admin ? (
+              <a href="/account" aria-label="პარამეტრები · Settings" className="rounded-xl p-2 text-muted transition hover:bg-white/5 hover:text-foreground">
+                <GearIcon className="h-6 w-6" />
+              </a>
+            ) : undefined
+          }
+        />
         {/* The real browser has its own cookies, so signed-in players log in again there. */}
         <OpenInBrowser path="/login" />
 
