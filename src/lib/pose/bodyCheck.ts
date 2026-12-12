@@ -49,13 +49,22 @@ const FEET_FOLLOW_MAX = 0.6;
 /** Feet lower than this (1 = bottom edge) are cut off. The model then invents the legs, so nothing can be judged. */
 const FEET_IN_PICTURE_MAX = 0.98;
 /**
- * Where a push-up has to start: shoulders at least this high above the feet (× shoulder width), arms nearly straight.
+ * Where a push-up has to start: shoulders this high above the feet (× shoulder width).
  * Each push-up is measured from its own highest point, so lying low and bobbing only the head and shoulders about
- * 10 cm used to count every bob. On the recordings real push-ups start at 0.96 or higher (0.90 with the phone tilted
- * 15° down). Between TOP_FLOOR and TOP_MIN it has to be a habit, like the knees; below TOP_FLOOR one is enough.
+ * 10 cm counted every bob. In real battles the first push-up starts at about 1.0–1.2 (the plank before it), fast ones
+ * after it at 0.6–0.9, and some players end up bobbing at 0.5–0.7; chest on the floor is about 0.45.
+ * Between TOP_FLOOR and TOP_MIN it has to be a habit, like the knees; below TOP_FLOOR one is enough.
+ * On 76 real battles (12 Dec 2026) this refuses 7.8% of push-ups, in 13 battles; on the recordings no real push-up,
+ * and about 9 in 10 simulated 10 cm bobs. 0.85 / 0.7 refused 20% of real players' push-ups.
  */
-const TOP_MIN = 0.85;
-const TOP_FLOOR = 0.7;
+const TOP_MIN = 0.75;
+const TOP_FLOOR = 0.6;
+/**
+ * A phone standing higher than the player looks down and shows the feet above the shoulders, so starting heights
+ * say nothing (one battle sat at -0.8 to -1.2 the whole time). While the player's usual start (the median so far)
+ * is below this, don't judge it. Lying on the floor in front of a phone on the floor is still about 0.45.
+ */
+const TOP_READABLE = 0.3;
 /**
  * A push-up is refused only if most of the last few look wrong too. When each one was judged
  * alone, about half of the battles done on the toes had a push-up refused as "knees"
@@ -184,6 +193,8 @@ export class LegCheck {
   private knees: Habit;
   private feetFollow: Habit;
   private lowTop = new Habit(0, HABIT_LENGTH);
+  /** Starting heights of the push-ups with nothing else wrong. */
+  private starts: number[] = [];
   private checkTop: boolean;
 
   constructor(loose = false, checkTop = false) {
@@ -227,9 +238,16 @@ export class LegCheck {
     if (median(all.map((s) => s.feetY)) > FEET_IN_PICTURE_MAX) return { problem: "legs_hidden", kneeScore, topHeight };
     const onKnees = this.knees.isOver(kneeScore);
     const phoneMoves = this.feetFollow.isOver(follow(all, (s) => s.feetY));
-    const lowTop = (this.lowTop.isOver(TOP_MIN - topHeight) || topHeight < TOP_FLOOR) && this.checkTop;
-    const problem = onKnees ? "knees" : thigh > STANDING_THIGH ? "standing" : phoneMoves ? "phone_moved" : lowTop ? "not_up" : null;
-    return { problem, kneeScore, topHeight };
+    const other = onKnees ? "knees" : thigh > STANDING_THIGH ? "standing" : phoneMoves ? "phone_moved" : null;
+    const lowStart = this.startsLow(topHeight, other === null) && this.checkTop;
+    return { problem: other ?? (lowStart ? "not_up" : null), kneeScore, topHeight };
+  }
+
+  /** Didn't start high enough (see TOP_MIN), unless the phone looks down on the player. */
+  private startsLow(topHeight: number, nothingElseWrong: boolean): boolean {
+    if (nothingElseWrong) this.starts.push(topHeight);
+    if (median(this.starts.length > 0 ? this.starts : [topHeight]) < TOP_READABLE) return false;
+    return this.lowTop.isOver(TOP_MIN - topHeight) || topHeight < TOP_FLOOR;
   }
 
   /** The body was out of sight: forget the unfinished push-up, but not the ones before it. */
