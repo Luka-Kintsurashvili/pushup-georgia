@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/supabase/getProfile";
 import { BottomNav, TopBar } from "@/components/AppNav";
 import { LogOutButton, NameForm, PasswordForm } from "@/components/AccountForms";
 import { ArrowLeftIcon } from "@/components/icons";
 import { hasPassword } from "@/lib/account";
-import { isTester } from "@/lib/testers";
 
 export const metadata: Metadata = { title: "პარამეტრები · Settings", robots: { index: false } };
 export const instant = false;
 
-/** Change username (once a week), change password (email players), log out. Testers first. */
+/** Change username (once a week), change password (email players), log out. */
 export default async function AccountPage() {
-  const { supabase, profile, userId } = await requireProfile();
-  if (!isTester(userId)) redirect("/workout");
+  const { supabase, profile } = await requireProfile();
 
   const [{ data: userData }, { data: next }] = await Promise.all([supabase.auth.getUser(), supabase.rpc("my_next_username_change")]);
   const nextText = next

@@ -47,11 +47,9 @@ export default async function WorkoutHubPage() {
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-32">
         <TopBar
           right={
-            admin ? (
-              <a href="/account" aria-label="პარამეტრები · Settings" className="rounded-xl p-2 text-muted transition hover:bg-white/5 hover:text-foreground">
-                <GearIcon className="h-6 w-6" />
-              </a>
-            ) : undefined
+            <a href="/account" aria-label="პარამეტრები · Settings" className="rounded-xl p-2 text-muted transition hover:bg-white/5 hover:text-foreground">
+              <GearIcon className="h-6 w-6" />
+            </a>
           }
         />
         {/* The real browser has its own cookies, so signed-in players log in again there. */}
