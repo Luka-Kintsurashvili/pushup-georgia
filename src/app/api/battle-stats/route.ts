@@ -29,6 +29,7 @@ export async function POST(request: Request) {
         frames: pick(d.frames, SEEN),
         refused: pick(d.refused, PROBLEMS),
         kneeScores: list(d.kneeScores),
+        tops: list(d.tops),
         shallow: list(d.shallow),
       })
   );

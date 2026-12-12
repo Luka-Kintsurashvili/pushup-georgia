@@ -55,6 +55,7 @@ const BODY_PROBLEMS: Record<BodyProblem, string> = {
   knees: "არ ჩაითვალა: მუხლებზე დგახარ · Not counted: you're on your knees",
   standing: "არ ჩაითვალა: დგახარ · Not counted: you're standing",
   phone_moved: "არ ჩაითვალა: ტელეფონი მოძრაობს · Not counted: the phone is moving",
+  not_up: "არ ჩაითვალა: ზემოთ ხელები ბოლომდე გაშალე · Not counted: straighten your arms at the top",
 };
 /** Why nothing can be counted right now. */
 const BODY_HINTS = {
@@ -112,6 +113,7 @@ export default function PoseCounter({
   phoneSetup = false,
   showTestNumbers = false,
   looseRules = false,
+  checkTop = false,
   showDayLimit = true,
 }: {
   region: string;
@@ -126,6 +128,8 @@ export default function PoseCounter({
   showTestNumbers?: boolean;
   /** Looser knee and phone checks: only for accounts in `testers.ts` until everyone gets them. */
   looseRules?: boolean;
+  /** Refuse push-ups that don't start with the arms nearly straight: lying low and bobbing the head used to count. Testers first. */
+  checkTop?: boolean;
   /** Say on the result screen when the daily limit cut the battle. */
   showDayLimit?: boolean;
 }) {
@@ -139,7 +143,7 @@ export default function PoseCounter({
   const detectLoopRef = useRef<() => void>(() => {});
   const repCounterRef = useRef(new RepCounter());
   const depthCounterRef = useRef(new DepthCounter());
-  const legCheckRef = useRef(new LegCheck(looseRules));
+  const legCheckRef = useRef(new LegCheck(looseRules, checkTop));
   const statsRef = useRef(new BattleStats());
   const aspectRef = useRef(0);
   /** Last frame where the body was readable, so a blurry frame or two doesn't throw a push-up away. */
@@ -353,7 +357,7 @@ export default function PoseCounter({
           setRepPhase(result.state);
           setHint("");
           if (result.repJustCounted) {
-            const verdict = legCheckRef.current.judge();
+            const verdict = legCheckRef.current.judge(result.topHeight);
             statsRef.current.verdict(verdict);
             setLastVerdict(verdict);
             if (verdict.problem) {
@@ -436,7 +440,7 @@ export default function PoseCounter({
   function beginCounting(startedAtMs?: number) {
     repCounterRef.current.reset();
     depthCounterRef.current.reset();
-    legCheckRef.current = new LegCheck(looseRules);
+    legCheckRef.current = new LegCheck(looseRules, checkTop);
     statsRef.current = new BattleStats();
     lastBodyMsRef.current = -Infinity;
     elbowSmoothRef.current.reset();
@@ -807,6 +811,9 @@ export default function PoseCounter({
                 {tilt.state === "on" && <span className="block font-medium text-muted">კუთხე · Angle {tilt.lean}°</span>}
                 {lastVerdict && (
                   <span className="block font-medium text-muted">მუხლი · Knee {lastVerdict.kneeScore.toFixed(2)}</span>
+                )}
+                {lastVerdict && (
+                  <span className="block font-medium text-muted">სიმაღლე · Top {lastVerdict.topHeight.toFixed(2)}</span>
                 )}
               </span>
             )}

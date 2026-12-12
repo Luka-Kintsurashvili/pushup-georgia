@@ -49,6 +49,14 @@ const FEET_FOLLOW_MAX = 0.6;
 /** Feet lower than this (1 = bottom edge) are cut off. The model then invents the legs, so nothing can be judged. */
 const FEET_IN_PICTURE_MAX = 0.98;
 /**
+ * Where a push-up has to start: shoulders at least this high above the feet (× shoulder width), arms nearly straight.
+ * Each push-up is measured from its own highest point, so lying low and bobbing only the head and shoulders about
+ * 10 cm used to count every bob. On the recordings real push-ups start at 0.96 or higher (0.90 with the phone tilted
+ * 15° down). Between TOP_FLOOR and TOP_MIN it has to be a habit, like the knees; below TOP_FLOOR one is enough.
+ */
+const TOP_MIN = 0.85;
+const TOP_FLOOR = 0.7;
+/**
  * A push-up is refused only if most of the last few look wrong too. When each one was judged
  * alone, about half of the battles done on the toes had a push-up refused as "knees"
  * (306 battles, December 2026); this way about 1 in 10. All on the knees: 1 to 3 of 15 count.
@@ -69,8 +77,8 @@ export const BODY_GAP_MS = 300;
 const KNEES = [25, 26] as const;
 
 export type BodyStatus = "ok" | "not_visible" | "not_facing" | "upright";
-export type BodyProblem = "legs_hidden" | "knees" | "standing" | "phone_moved";
-export type BodyVerdict = { problem: BodyProblem | null; kneeScore: number };
+export type BodyProblem = "legs_hidden" | "knees" | "standing" | "phone_moved" | "not_up";
+export type BodyVerdict = { problem: BodyProblem | null; kneeScore: number; topHeight: number };
 
 type Sample = { ms: number; shoulderY: number; feetY: number; thigh: number; shin: number; bend: number };
 
@@ -169,16 +177,20 @@ class Habit {
  * that refuses about 4.5% of measured push-ups as knees instead of 9%, and the share refused for players who
  * were mostly on their toes goes from 41% to 15% (the 50 battles with a median between 0.66 and 0.80). The price:
  * recordings of real knee push-ups count about 40-70% instead of about 10%.
+ * `checkTop` refuses push-ups that didn't start high enough (see TOP_MIN).
  */
 export class LegCheck {
   private samples: Sample[] = [];
   private knees: Habit;
   private feetFollow: Habit;
+  private lowTop = new Habit(0, HABIT_LENGTH);
+  private checkTop: boolean;
 
-  constructor(loose = false) {
+  constructor(loose = false, checkTop = false) {
     const length = loose ? HABIT_LENGTH_LOOSE : HABIT_LENGTH;
     this.knees = new Habit(loose ? KNEES_SCORE_LOOSE : KNEES_SCORE, length);
     this.feetFollow = new Habit(FEET_FOLLOW_MAX, length);
+    this.checkTop = checkTop;
   }
 
   /** Feed every frame the rep counter gets. `world` is the same body in 3D, in metres. */
@@ -198,11 +210,11 @@ export class LegCheck {
     while (this.samples[0].ms < nowMs - WINDOW_MS) this.samples.shift();
   }
 
-  /** Call when the rep counter counts one: judges the frames since the previous call. */
-  judge(): BodyVerdict {
+  /** Call when the rep counter counts one: judges the frames since the previous call. `topHeight` is where it started. */
+  judge(topHeight: number): BodyVerdict {
     const seen = this.samples;
     this.samples = [];
-    if (seen.length === 0) return { problem: null, kneeScore: 0 };
+    if (seen.length === 0) return { problem: null, kneeScore: 0, topHeight };
     const bottom = seen.reduce((low, s) => (s.shoulderY > low.shoulderY ? s : low));
     const since = (ms: number) => seen.filter((s) => s.ms >= bottom.ms - ms);
     const all = since(BEFORE_BOTTOM_MS);
@@ -212,11 +224,12 @@ export class LegCheck {
       KNEES_PERCENTILE,
     );
 
-    if (median(all.map((s) => s.feetY)) > FEET_IN_PICTURE_MAX) return { problem: "legs_hidden", kneeScore };
+    if (median(all.map((s) => s.feetY)) > FEET_IN_PICTURE_MAX) return { problem: "legs_hidden", kneeScore, topHeight };
     const onKnees = this.knees.isOver(kneeScore);
     const phoneMoves = this.feetFollow.isOver(follow(all, (s) => s.feetY));
-    const problem = onKnees ? "knees" : thigh > STANDING_THIGH ? "standing" : phoneMoves ? "phone_moved" : null;
-    return { problem, kneeScore };
+    const lowTop = (this.lowTop.isOver(TOP_MIN - topHeight) || topHeight < TOP_FLOOR) && this.checkTop;
+    const problem = onKnees ? "knees" : thigh > STANDING_THIGH ? "standing" : phoneMoves ? "phone_moved" : lowTop ? "not_up" : null;
+    return { problem, kneeScore, topHeight };
   }
 
   /** The body was out of sight: forget the unfinished push-up, but not the ones before it. */

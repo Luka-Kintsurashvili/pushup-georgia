@@ -32,7 +32,13 @@ const BODY_TAU_MS = 250;
 
 /** All in units of the picture's height; Y grows downward. */
 export type DepthFrame = { shoulderY: number; shoulderWidth: number; feetY: number };
-export type DepthResult = { state: "up" | "down"; repJustCounted: boolean; depth: number };
+export type DepthResult = {
+  state: "up" | "down";
+  repJustCounted: boolean;
+  depth: number;
+  /** Where this push-up started (its 0%): shoulders above the feet, × shoulder width. Arms straight is about 1.0–1.4. */
+  topHeight: number;
+};
 
 type Top = { y: number; full: number };
 
@@ -106,7 +112,8 @@ export class DepthCounter {
         }
       }
     }
-    return { state: this.state, repJustCounted, depth: Math.min(1, Math.max(0, depth)) };
+    const topHeight = (this.body.feetY - this.top.y) / this.body.shoulderWidth;
+    return { state: this.state, repJustCounted, depth: Math.min(1, Math.max(0, depth)), topHeight };
   }
 
   /** Call when the player leaves push-up position or tracking is lost. */

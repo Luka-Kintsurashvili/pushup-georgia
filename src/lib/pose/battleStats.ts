@@ -11,15 +11,17 @@ const DIP_MIN = 0.2;
 const DIP_END = 0.12;
 export const LIST_MAX = 60;
 
-export const PROBLEMS: BodyProblem[] = ["legs_hidden", "knees", "standing", "phone_moved"];
+export const PROBLEMS: BodyProblem[] = ["legs_hidden", "knees", "standing", "phone_moved", "not_up"];
 export const SEEN = ["ok", "not_visible", "not_facing", "upright", "nobody"] as const;
 type Seen = BodyStatus | "nobody";
 
 export class BattleStats {
   private frames: Record<Seen, number> = { ok: 0, not_visible: 0, not_facing: 0, upright: 0, nobody: 0 };
   private feetOut = 0;
-  private refused: Record<BodyProblem, number> = { legs_hidden: 0, knees: 0, standing: 0, phone_moved: 0 };
+  private refused: Record<BodyProblem, number> = { legs_hidden: 0, knees: 0, standing: 0, phone_moved: 0, not_up: 0 };
   private kneeScores: number[] = [];
+  /** Where each push-up started (× 100), to check TOP_MIN on more people than the recordings. */
+  private tops: number[] = [];
   private shallow: number[] = [];
   private deepest = 0;
 
@@ -41,9 +43,10 @@ export class BattleStats {
   }
 
   /** Every push-up that was deep enough, counted or refused. */
-  verdict({ problem, kneeScore }: BodyVerdict) {
+  verdict({ problem, kneeScore, topHeight }: BodyVerdict) {
     if (problem) this.refused[problem]++;
     if (this.kneeScores.length < LIST_MAX) this.kneeScores.push(Math.round(kneeScore * 100));
+    if (this.tops.length < LIST_MAX) this.tops.push(Math.round(topHeight * 100));
   }
 
   /** `lean` is the phone's angle in degrees, or null if it won't tell. */
@@ -58,6 +61,7 @@ export class BattleStats {
       feetOut: this.feetOut,
       refused: this.refused,
       kneeScores: this.kneeScores,
+      tops: this.tops,
       shallow: this.shallow,
     });
     // Only for us: a battle must never wait for it or fail because of it.
